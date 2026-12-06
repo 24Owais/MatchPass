@@ -42,3 +42,8 @@ terraform.rc
 # Optional: ignore plan files saved before destroying Terraform configuration
 # Uncomment the line below if you want to ignore planout files.
 # planout
+
+# Diagram rendering (docs/architecture/v2/diagrams/src)
+docs/architecture/v2/diagrams/src/page.html
+docs/architecture/v2/diagrams/src/viewer-static.min.js
+__pycache__/

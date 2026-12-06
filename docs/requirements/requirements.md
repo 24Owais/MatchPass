@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.4 (draft) |
+| **Version** | v1.5 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -60,6 +60,8 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-21 | The audit log uses S3 Object Lock in compliance mode in every profile. Only the retention period is configuration: 2 years in production, 1 day in demo. | Owais, 2026-12-06 (CH-13) |
 | D-22 | The AI chatbot is built now, alongside the core ticketing flows, not after them. Its read-only API routes are built with the core API, and the AI test suite (SR-39) runs in CI from the first build sprint. | Owais, 2026-12-06 |
 | D-23 | Chatbot tools are read-only. The chatbot drafts a refund request; the fan submits it from the chat UI with their own session. A human still approves every refund (D-03). FR-35 reworded accordingly. | Owais, 2026-12-06 (CH-14) |
+| D-24 | CloudTrail and the audit log live in a separate log-archive account. Production can write audit records but holds no permission to change or delete them. | Owais, 2026-12-06 (architecture v2) |
+| D-25 | Claude models are used only through the EU geographic inference profile, never the global profile. Data and the knowledge base stay in eu-west-2; embeddings use Titan Text Embeddings V2 in eu-west-2. NFR-11 reworded accordingly. | Owais, 2026-12-06 (architecture v2) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -197,7 +199,7 @@ Nothing here is agreed until Owais says so.
 | NFR-08 | Price cap | No resale completes above face value. | 0 | Tampering tests on every PR | Must | Agreed | KAN-28 |
 | NFR-09 | Audit | Every action in the matrix produces an audit record. | 100% of listed actions | Test per action; log integrity check | Must | Agreed | KAN-48 |
 | NFR-10 | Audit retention | Audit records kept and unchangeable for 2 years. | 2 years | Object lock settings checked by IaC scan | Must | Open (AS-06) | KAN-48 |
-| NFR-11 | Data residency | All personal data stored and processed in one UK or EU region, including the AI model. | 1 region | IaC review; AWS Config rule | Must | Open (AS-05) | new |
+| NFR-11 | Data residency | All personal data stored in one UK or EU region, including the chatbot's knowledge base and chat history. AI model inference may run in other EU regions through the EU inference profile only; nothing is stored there. (Reworded in v1.5, D-25.) | 1 storage region; inference in EU regions only | IaC review; AWS Config rule; IAM denies the global inference profile | Must | Open (AS-05) | new |
 | NFR-12 | Retention and deletion | Data deleted on schedule. | Within 24 h of due date | Scheduled job test with seeded data | Must | Open (AS-06) | KAN-45 |
 | NFR-13 | Recovery (production) | Restore the database and files after loss. | RPO 15 min, RTO 4 h | Restore drill each quarter | Should | Draft | new |
 | NFR-14 | Accessibility | Fan site and admin portal meet WCAG 2.2 AA. | 0 AA failures | Automated scan plus manual check of buy, resale and refund journeys | Must | Draft | new |
@@ -273,7 +275,7 @@ Needs only. Product choices belong to the architect (proposed AWS stack on the C
 | INF-05 | A malware scanning step for uploads (assumed in the draft HLD). | SR-15 |
 | INF-06 | A virtual waiting room or queue and bot protection that scale for sale openings. | FR-21, NFR-06, SR-13 |
 | INF-07 | A hosted payment provider in test mode. | FR-11, FR-27, AS-02 |
-| INF-08 | A managed LLM with guardrails and a policy knowledge base, in the same region as the data. | FR-33 to FR-35, NFR-11 |
+| INF-08 | A managed LLM with guardrails and a policy knowledge base; the knowledge base and chat data in the same region as the data, model inference in EU regions only (D-25). | FR-33 to FR-35, NFR-11 |
 | INF-09 | Append-only audit storage with 2-year retention. | FR-37, NFR-10 |
 | INF-10 | Scheduled jobs for retention and deletion. | FR-39 |
 | INF-11 | Transactional email with domain authentication. | FR-40, SR-26 |
@@ -313,9 +315,9 @@ Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as
 | KAN-5 Fair-price resale | KAN-28 to KAN-30 | FR-18 to FR-22, NFR-08, SR-10 to SR-13 |
 | KAN-6 Admin portal | KAN-31 to KAN-34 | FR-23 to FR-28, SR-07, SR-28 |
 | KAN-7 Partner API | KAN-35 to KAN-37 | FR-29 to FR-32, NFR-05, SR-16 to SR-18 |
-| KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-22, SR-19 to SR-22, SR-30 to SR-39 |
+| KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-11, NFR-22, SR-19 to SR-22, SR-30 to SR-39, D-25 |
 | KAN-9 Data and files | KAN-43 to KAN-45 | FR-39, DR-01 to DR-03, NFR-12, SR-15, SR-23 |
-| KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, NFR-25, NFR-26, SR-24, SR-25, SR-29 |
+| KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, NFR-25, NFR-26, SR-24, SR-25, SR-29, D-24 |
 
 Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28, SR-29, SR-30 to SR-39, NFR-25, NFR-26 and several other NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
 
@@ -323,6 +325,7 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.5 | 2026-12-06 | Architecture v2 decisions: D-24 (separate log-archive account for CloudTrail and the audit log) and D-25 (Claude through the EU inference profile only) added; NFR-11 reworded to allow model inference in EU regions while storage stays in one region; INF-08 and traceability updated. No existing ID changed; counts unchanged. | Architecture v2 (docs/architecture/v2) |
 | v1.4 | 2026-12-06 | AI chatbot brought in line with Owais's AI design rules: D-22 (build the chatbot now) and D-23 (read-only chat tools, fan submits refund requests) added; FR-35 reworded; note added to SR-20; SR-30 to SR-39 added from the AI threat model (OWASP LLM Top 10 2025, MITRE ATLAS); traceability updated. No existing ID changed. | CH-14, AI threat model AT-01 to AT-11 |
 | v1.3 | 2026-12-06 | Owais adopted "design for production, deploy on demand": D-18 to D-21 added; D-11 narrowed by D-18; NFR-20 reworded to deployment profiles; NFR-18 and AS-08 moved to the demo profile; NFR-25, NFR-26 and SR-29 added; INF-13 and traceability updated. No existing ID changed. | RC-17, CH-13 |
 | v1.2 | 2026-12-06 | Owais decided staff MFA: phone authenticator app for all staff (D-17); SR-06 agreed; Q5 closed. | CH-01 |
