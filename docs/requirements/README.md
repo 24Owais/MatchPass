@@ -4,6 +4,9 @@
 
 | File | What it holds | Source |
 | --- | --- | --- |
+| [requirements.md](requirements.md) | Numbered release-one requirements: FR, DR, NFR, SR with priority, status and Jira trace; decisions, assumptions, open questions | Built from Jira and Confluence |
+| [requirements-challenge-log.md](requirements-challenge-log.md) | Enterprise architect review of the requirements (RC-01 to RC-16) | Architect review |
+| [security-review.md](security-review.md) | AI security engineer review: principles, challenges, attacker stories, top risks | Security review |
 | [backlog.md](backlog.md) | All epics and tickets KAN-1 to KAN-49, each with its security requirement | Jira project KAN |
 | [roles-and-access.md](roles-and-access.md) | Roles, login front doors and the permissions matrix | Confluence: Roles and access |
 | [risk-appetite.md](risk-appetite.md) | Risk appetite per area and the success metric | Confluence: Risk appetite and success metric |
