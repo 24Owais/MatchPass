@@ -83,10 +83,10 @@
 | Element | Note |
 | --- | --- |
 | P7 Upload scanner | Traces to SR-15 and INF-05 (security and infrastructure lists), not to an FR or NFR |
-| D3 MSK (Level 1, HLD) | Deferred by ADR-04; remove from Level 1 if ADR-04 is accepted |
+| D3 Sales outbox | Replaced MSK (ADR-04); serves FR-26, NFR-24 |
 
 ## Gaps
 
 1. FR-06 (disable staff) and FR-17 (delete account) have no journey yet.
 2. NFR-13 recovery: backup and restore flows aren't drawn.
-3. Level 1 F9 still shows chat going straight to the chatbot; Level 2 and ADR-05 route it through the API. Redraw Level 1 once ADR-05 is accepted.
+3. Closed: Level 1 now routes chat through the API (ADR-05) and uses the outbox instead of MSK (ADR-04).

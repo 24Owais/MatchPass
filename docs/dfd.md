@@ -1,6 +1,6 @@
 # Data flow diagrams (Level 0, 1 and 2)
 
-> Fictional company for training purposes. Fake data only. Version 0.3 (draft), 2026-12-06, requirements v1.2. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
+> Fictional company for training purposes. Fake data only. Version 0.4 (draft), 2026-12-06, requirements v1.2. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
 
 **How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, defined below). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. The payment provider is now decided (D-14, hosted checkout, test mode). The upload scanner is still **assumed** (INF-05).
 
@@ -12,7 +12,7 @@ MatchPass as one process, with every outside party and what crosses the edge.
 
 ```mermaid
 ---
-title: "DFD Level 0, context (v0.3, 2026-12-06). Fictional company for training purposes."
+title: "DFD Level 0, context (v0.4, 2026-12-06). Fictional company for training purposes."
 ---
 flowchart LR
     fan([Fan])
@@ -52,7 +52,7 @@ flowchart LR
 
 ```mermaid
 ---
-title: "DFD Level 1, trust boundaries (v0.3, 2026-12-06). Fictional company for training purposes."
+title: "DFD Level 1, trust boundaries (v0.4, 2026-12-06). Fictional company for training purposes."
 ---
 flowchart LR
     %% ---------- Untrusted: internet ----------
@@ -94,7 +94,7 @@ flowchart LR
             d2q[("D2q S3 upload quarantine")]
         end
         d2[("D2 S3 file store<br/>per-club prefixes")]
-        d3[["D3 MSK events"]]
+        d3[("D3 Sales outbox table<br/>in RDS, club_id, ADR-04")]
         d4[("D4 Append-only audit log")]
         d5[("D5 Secrets Manager + KMS")]
     end
@@ -109,11 +109,11 @@ flowchart LR
     p2 -->|"F7 requests + staff JWT"| p5
     p3 -->|"F8 read-only calls + partner ID"| p5
 
-    p1 -->|"F9 chat message + fan JWT"| p6
+    p5 -->|"F9 chat message + scoped 15-min token"| p6
     p6 <-->|"F10 prompt / reply"| p6m
     p6 -->|"F11 read policies"| d7
     p6 -->|"F12 write transcript"| d6
-    p6 -->|"F13 allow-listed calls, fan's token"| p5
+    p6 -->|"F13 allow-listed calls, scoped token"| p5
 
     p5 <-->|"F14 club-filtered SQL"| d1
     p5 <-->|"F15 per-club paths, signed URLs"| d2
@@ -153,18 +153,18 @@ flowchart LR
 | F6 | P1 → P5 | All fan API calls | TB2 | Fan JWT verified on every request; fan ID from token | T1, T2, T9 |
 | F7 | P2 → P5 | All staff API calls | TB2 | Staff JWT verified; role and club ID from token, never the request | T1, T7 |
 | F8 | P3 → P5 | Read-only partner calls | TB2 | Partner ID mapped from key; scoped to contracted clubs | T1, T8 |
-| F9 | P1 → P6 | Fan's chat message | TB2 → TB4 | Fan JWT | T3 |
+| F9 | P5 → P6 | Fan's chat message (arrives at P5 over F6) | TB2 → TB4 | Scoped token, allow-listed routes only, 15 min (ADR-05) | T3 |
 | F10 | P6 ↔ P6m | Prompt, policy context, model reply | TB4 | IAM role; Guardrails on input and output | T3, T4 |
 | F11 | P6 → D7 | Policy documents (no personal data) | TB4 | IAM role, read-only | T4 |
 | F12 | P6 → D6 | Chat transcript, no secrets or payment data | TB4 | IAM role, write-only | Gap G4 |
-| F13 | P6 → P5 | Allow-listed actions: read own orders, request refund | TB4 → TB2 | The fan's own JWT, nothing more | T3 |
+| F13 | P6 → P5 | Allow-listed actions: read own orders, request refund | TB4 → TB2 | The scoped token from F9, nothing more (SR-19) | T3 |
 | F14 | P5 ↔ D1 | Fans, orders, tickets, listings, refunds, fixtures, sales | TB3 | DB creds from D5; RLS keyed to session club ID | T1, T2 |
 | F15 | P5 ↔ D2 | Documents; short-lived signed URLs | TB3 | IAM role limited to the club prefix | T1, T12 |
 | F16 | Fan → D2q | Accessibility evidence, ID documents | TB1 → TB5 | Signed upload URL issued by P5, one object, short expiry | T4, Gap G3 |
 | F17 | D2q → P7 | Uploaded file | TB5 | IAM role | T4 |
 | F18 | P7 → D2 | Clean file moved to club prefix | TB5 → TB3 | IAM role | T4 |
 | F19 | D2 → Staff | Document download | TB3 → TB1 | Signed URL issued after role and club check | T1, T4 |
-| F20 | P5 → D3 | Sales and resale events, tagged with club ID | TB3 | IAM / SASL | Gap G5 |
+| F20 | P5 → D3 | Sales and resale events, tagged with club ID | TB3 | Same DB role and RLS as D1 (ADR-04) | G5 closed |
 | F21 | P5 → D4 | Audit records | TB3 | Write-only role; nobody can update or delete | T10 |
 | F22 | P5 → D5 | Database creds, signing keys | TB3 | IAM role per service | T11 |
 | F23 | P5 ↔ E4 | Checkout session out; payment result webhook in | TB1 | Provider API key from D5; webhook signature check | Gap G1, SR-14 |
@@ -176,7 +176,7 @@ Zooms into P5 for checkout. Risks: free tickets from forged webhooks (G1), overs
 
 ```mermaid
 ---
-title: "DFD Level 2, checkout and payment webhook (v0.3, 2026-12-06). Fictional company for training purposes."
+title: "DFD Level 2, checkout and payment webhook (v0.4, 2026-12-06). Fictional company for training purposes."
 ---
 flowchart LR
     subgraph Z0["Untrusted: internet"]
@@ -241,7 +241,7 @@ Zooms into P6. Risks: prompt injection (T3), poisoned content (T4), the chatbot 
 
 ```mermaid
 ---
-title: "DFD Level 2, chatbot (v0.3, 2026-12-06). Fictional company for training purposes."
+title: "DFD Level 2, chatbot (v0.4, 2026-12-06). Fictional company for training purposes."
 ---
 flowchart LR
     subgraph Z0["Untrusted: internet"]
@@ -287,7 +287,7 @@ flowchart LR
     style Z4 fill:#fff0f6,stroke:#c2255c,stroke-dasharray: 5 5
 ```
 
-This Level 2 routes chat through the back-end API (closing gap G2): the chatbot never holds the fan's full JWT, only a short-lived token limited to the allow-listed actions (SR-19). Level 1 F9 changes to match once ADR-05 is accepted.
+This Level 2 routes chat through the back-end API (closing gap G2): the chatbot never holds the fan's full JWT, only a short-lived token limited to the allow-listed actions (SR-19). Level 1 F9 matches this (ADR-05 accepted).
 
 | Control | Flow | Requirement |
 | --- | --- | --- |
@@ -314,7 +314,7 @@ Use this as the session worksheet. Letters show which STRIDE categories normally
 | P7 Upload scanner | Process | T, D, E | T4 | Assumed; needed by T4's "scan files" control |
 | D1 RDS | Data store | T, R, I, D | T1, T2 | RLS as a second line behind P5 |
 | D2 / D2q S3 | Data store | T, R, I, D | T1, T4, T12 | Block public access; health and ID documents are the most sensitive data |
-| D3 MSK | Data store | T, R, I, D | none yet | Carries every club's sales in one stream |
+| D3 Sales outbox | Data store | T, R, I, D | T1 | Table in RDS under the same RLS; replaces MSK (ADR-04) |
 | D4 Audit log | Data store | T, R, I, D | T10 | Append-only; also the repudiation control for everything else |
 | D5 Secrets Manager + KMS | Data store | T, I, D | T11 | |
 | D6 Chat logs | Data store | T, R, I, D | none yet | Personal data; short retention (KAN-42) |
@@ -328,8 +328,8 @@ These came up while drawing the DFD and are not in the T1 to T12 register (Appen
 | # | Gap | STRIDE | Why it matters |
 | --- | --- | --- | --- |
 | G1 | **Payment provider was missing from the Confluence design** (now AS-02, SR-14). Buying tickets (KAN-25) needs one. Forged "payment succeeded" webhooks would issue free tickets. | S, T | Use hosted checkout so card data never touches MatchPass; verify webhook signatures; confirm amount and order server-side |
-| G2 | **Chat goes straight from the browser to the chatbot (F9)**, so the chatbot holds a live fan JWT. A prompt-injected chatbot could misuse it outside the allow-list. | E, S | Route chat through P5, or give the chatbot a down-scoped, short-lived token that only allows the allow-listed actions |
+| G2 | **Chat goes straight from the browser to the chatbot (F9)**, so the chatbot holds a live fan JWT. A prompt-injected chatbot could misuse it outside the allow-list. | E, S | **Closed by ADR-05.** Route chat through P5, or give the chatbot a down-scoped, short-lived token that only allows the allow-listed actions |
 | G3 | **Direct uploads to S3 (F16)** can be abused: oversize files, malware, or writing outside the intended path. | T, D, E | Signed URLs fix the key, size and content type; files land in quarantine until scanned |
 | G4 | **Chat logs (D6) hold personal data** and may capture things fans paste in, like card numbers. | I | Redact before storing; short retention; no staff browsing without a reason |
-| G5 | **MSK carries every club's sales events in one place.** A reporting consumer could read other clubs' events. | I | Per-club topics or ACLs, or defer MSK for the first build (see hld.md) |
+| G5 | **MSK carries every club's sales events in one place.** A reporting consumer could read other clubs' events. | I | **Closed by ADR-04:** MSK deferred; outbox table in RDS under RLS |
 | G6 | **Match-day denial of service** on the fan site and partner validation. Turnstiles failing is a real-world safety issue. | D | WAF rate limits, queueing, autoscaling; offline fallback for turnstile validation |

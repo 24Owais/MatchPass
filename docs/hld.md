@@ -190,9 +190,9 @@ The chatbot never sees other fans' data because the API only returns what the fa
 | Chat logs | CloudWatch Logs or S3 | KMS | Short (KAN-42); redacted | MatchPass security only |
 | Audit log | S3 Object Lock | KMS | Fixed retention, cannot be shortened | Platform admins and auditors, read-only |
 
-## 7. Recommended answers to open decisions
+## 7. Answers to open decisions
 
-These were left open in the proposed stack. Each is a recommendation for Owais to confirm.
+Accepted by Owais on 2026-12-06 as ADR-03, ADR-04 and ADR-05 in [adr.md](adr.md).
 
 | Decision | Recommendation | Why |
 | --- | --- | --- |
@@ -200,4 +200,4 @@ These were left open in the proposed stack. Each is a recommendation for Owais t
 | Is MSK needed for the first build? | Defer it (matches AS-08). Write sales events to an outbox table in RDS and build reports from that | MSK is the most expensive item and adds a cross-club data store (gap G5) before we need it |
 | Language and framework | Not decided here | Pick whatever the build sessions use; the design does not depend on it |
 | Payment provider | Add one with hosted checkout and signed webhooks | Already assumed as AS-02 and SR-14; see DFD gap G1 |
-| Chat routing | Route chat through the back-end API, or give the chatbot a down-scoped token | Avoids the chatbot holding a full fan JWT; see DFD gap G2 and SR-19 |
+| Chat routing | Route chat through the back-end API, which gives the chatbot a scoped 15-minute token (ADR-05) | Avoids the chatbot holding a full fan JWT; see DFD gap G2 and SR-19 |
