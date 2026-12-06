@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.1 (draft) |
+| **Version** | v1.2 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -30,8 +30,8 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | Functional (FR) | 40 | 29 | 5 | 6 |
 | Data (DR) | 5 | 3 | 1 | 1 |
 | Non-functional (NFR) | 24 | 7 | 11 | 6 |
-| Security (SR) | 28 | 21 | 5 | 2 |
-| **Total** | **97** | **60** | **22** | **15** |
+| Security (SR) | 28 | 22 | 5 | 1 |
+| **Total** | **97** | **61** | **22** | **14** |
 
 ## 1. Decisions so far (D-xx)
 
@@ -53,6 +53,7 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-14 | Payments use a hosted checkout with signed webhooks, in test mode. Card data never reaches MatchPass. | Owais, 2026-12-06 (RC-02, AS-02) |
 | D-15 | Every transfer or resale issues a new ticket code. Turnstiles validate online first, with an offline list refreshed every 60 seconds. | Owais, 2026-12-06 (RC-05, AS-03) |
 | D-16 | A request for another club's record returns not-found to the caller, and is logged and alerted internally as a denied cross-club attempt. | Owais, 2026-12-06 (RC-10) |
+| D-17 | All staff, including platform admins, use MFA with a phone authenticator app (TOTP). SMS codes are not allowed. | Owais, 2026-12-06 (CH-01, Q5) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -216,7 +217,7 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | SR-03 | Row-level security in PostgreSQL enforces club isolation behind the API. | Query with API filter removed still returns only the session club's rows | ASVS V4.1 | Must | Agreed | KAN-21 |
 | SR-04 | Ownership check on every fan object lookup; object IDs are unguessable. | IDOR tests on orders, tickets, listings, refunds, files | ASVS V4.2 | Must | Agreed | KAN-26 |
 | SR-05 | Login and password reset are rate-limited; passwords checked against breached lists; error messages don't reveal whether an account exists. | Brute-force and enumeration tests | ASVS V2.1, V2.2 | Must | Agreed | KAN-15 |
-| SR-06 | MFA required for every staff login, using phishing-resistant methods (passkeys or security keys) for platform admins. | Login without MFA fails; admin enrolment requires passkey | ASVS V2.8 | Must | Open (CH-01) | KAN-16 |
+| SR-06 | MFA required for every staff login, using a phone authenticator app (TOTP); SMS not accepted. | Login without MFA fails; SMS cannot be enrolled | ASVS V2.8 | Must | Agreed | KAN-16 |
 | SR-07 | Staff sessions are short (idle 15 min, maximum 8 h); sensitive actions (approve refund, assign role, issue key) need re-authentication. | Session expiry and step-up tests | ASVS V3.3 | Must | Draft | KAN-16 |
 | SR-08 | Every role change is audit-logged and alerted to the club's other managers or the platform admins. | Role change creates audit record and alert | ASVS V7.1 | Must | Agreed | KAN-18 |
 | SR-09 | Price and availability are calculated server-side; client-sent prices are ignored. | Tamper price in request; order uses server price | ASVS V11.1 | Must | Agreed | KAN-25 |
@@ -272,7 +273,7 @@ Needs only. Product choices belong to the architect (proposed AWS stack on the C
 
 ## 10. Open questions for Owais
 
-Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as recommended, and are now decisions D-13 to D-16. Q5 is still open.
+Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as recommended, and are now decisions D-13 to D-16. Q5 was answered the same day: all staff use a phone authenticator app (D-17). No open questions remain.
 
 | # | Question | Recommended answer | Unblocks |
 | --- | --- | --- | --- |
@@ -280,7 +281,7 @@ Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as
 | Q2 | Which payment model? | Hosted checkout, signed webhooks, test mode, refunds to the original method (AS-02, AS-07). | FR-11, FR-27, SR-14 (decided: D-14) |
 | Q3 | How do turnstiles work if the API is down, given transferred tickets must stop working? | Online first, offline list refreshed every 60 s, new code on every transfer or resale (AS-03). | FR-19, FR-32 (decided: D-15) |
 | Q4 | Cross-club requests: 404 (KAN-20) or 403 (draft HLD)? | Return not-found to the caller, but log and alert internally as a denied cross-club attempt (RC-10). | SR-02 (decided: D-16) |
-| Q5 | MFA strength for staff? | Passkeys or security keys for platform admins, authenticator app minimum for club staff (CH-01). | SR-06 |
+| Q5 | MFA strength for staff? | Passkeys or security keys for platform admins, authenticator app minimum for club staff (CH-01). | SR-06 (decided: D-17, authenticator app for all staff) |
 
 ## 11. Traceability: Jira tickets to requirements
 
@@ -303,6 +304,7 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.2 | 2026-12-06 | Owais decided staff MFA: phone authenticator app for all staff (D-17); SR-06 agreed; Q5 closed. | CH-01 |
 | v1.1 | 2026-12-06 | Owais agreed all four architect blockers as recommended: D-13 to D-16 added; AS-01, AS-02, AS-03 agreed; dependent rows moved to Agreed. | RC-01, RC-02, RC-05, RC-10 |
 | v1 | 2026-12-06 | First numbered requirements set, built from Jira KAN-1 to KAN-49, the three Confluence pages and the draft DFD/HLD. Architect findings RC-01 to RC-16 and security findings CH-01 to CH-12 already folded in as Draft or Open rows. | Product owner, architect and security review |
 
