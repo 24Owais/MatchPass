@@ -32,7 +32,7 @@ Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list in 
 
 | ID | What's challenged | Why | Risk if ignored | Proposed change | Response | Resolution |
 | --- | --- | --- | --- | --- | --- | --- |
-| CH-01 | MFA for staff (KAN-16) doesn't say what kind. | SMS or app codes can be phished; one phished platform admin can onboard a fake club or issue partner keys (T7). | Critical | Passkeys or security keys for platform admins; authenticator app minimum for club staff (SR-06). | Awaiting Owais (Q5) | Open |
+| CH-01 | MFA for staff (KAN-16) doesn't say what kind. | SMS or app codes can be phished; one phished platform admin can onboard a fake club or issue partner keys (T7). | Critical | Passkeys or security keys for platform admins; authenticator app minimum for club staff (SR-06). | Owais: phone authenticator app for all staff, including platform admins. Residual risk: app codes can still be phished; mitigated by SR-07 step-up, short sessions and SR-24 alerts. | Resolved (D-17) |
 | CH-02 | MFA is optional for fans, but account takeover is "low" appetite and a taken-over account can resell or transfer tickets. | Credential stuffing (T6) leads straight to ticket theft. | High | Require step-up (MFA or email code) before transfer, resale listing or changing email. | Awaiting Owais | Open |
 | CH-03 | Staff sessions and sensitive actions have no re-authentication. | A stolen session can approve refunds or assign roles. | High | SR-07: short sessions and step-up for approve, assign, issue key. | Drafted | Draft |
 | CH-04 | Support agents see fan account details. Nothing stops a social-engineered support agent changing a fan's email or MFA. | Classic account takeover route. | High | SR-27: no direct changes; verified recovery flow; notice to old email. | Drafted | Draft |
@@ -78,7 +78,7 @@ Scored against the risk appetite. Owners are proposed; Owais confirms.
 
 ## 6. Decisions for Owais
 
-1. **Staff MFA strength:** passkeys or security keys for platform admins, authenticator app for club staff. (CH-01)
+1. ~~**Staff MFA strength**~~ Decided: phone authenticator app for all staff (D-17). (CH-01)
 2. **Fan step-up:** require MFA or an email code before transfer, resale or email change. (CH-02)
 3. **Chatbot token:** down-scoped and short-lived, not the fan's full token. (CH-07)
 4. **Knowledge base changes:** platform admins only, reviewed and logged. (CH-11)
