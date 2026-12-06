@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1 (draft) |
+| **Version** | v1.1 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -27,11 +27,11 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 
 | Type | Count | Agreed | Draft | Open |
 | --- | --- | --- | --- | --- |
-| Functional (FR) | 40 | 26 | 5 | 9 |
-| Data (DR) | 5 | 2 | 2 | 1 |
-| Non-functional (NFR) | 24 | 6 | 11 | 7 |
-| Security (SR) | 28 | 19 | 5 | 4 |
-| **Total** | **97** | **53** | **23** | **21** |
+| Functional (FR) | 40 | 29 | 5 | 6 |
+| Data (DR) | 5 | 3 | 1 | 1 |
+| Non-functional (NFR) | 24 | 7 | 11 | 6 |
+| Security (SR) | 28 | 21 | 5 | 2 |
+| **Total** | **97** | **60** | **22** | **15** |
 
 ## 1. Decisions so far (D-xx)
 
@@ -49,6 +49,10 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-10 | Fictional clubs and fake data only. Test payments only. | KAN-11, KAN-25 |
 | D-11 | All infrastructure as code (Terraform), dev, staging and production, torn down after each session. | KAN-46 |
 | D-12 | No code before requirements, design and security review are agreed. | KAN-1, KAN-14 |
+| D-13 | A "verified fan" is an account with a verified email that has passed the purchase checks. Resales count at the final price paid, including fees. | Owais, 2026-12-06 (RC-01, AS-01) |
+| D-14 | Payments use a hosted checkout with signed webhooks, in test mode. Card data never reaches MatchPass. | Owais, 2026-12-06 (RC-02, AS-02) |
+| D-15 | Every transfer or resale issues a new ticket code. Turnstiles validate online first, with an offline list refreshed every 60 seconds. | Owais, 2026-12-06 (RC-05, AS-03) |
+| D-16 | A request for another club's record returns not-found to the caller, and is logged and alerted internally as a denied cross-club attempt. | Owais, 2026-12-06 (RC-10) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -56,9 +60,9 @@ Nothing here is agreed until Owais says so.
 
 | ID | Assumption | Why it matters | Recommended answer | Status |
 | --- | --- | --- | --- | --- |
-| AS-01 | A "verified fan" is an account with a verified email address that has passed the purchase checks (limits and bot checks). | The success metric (D-05) depends on it and it can't be measured without a definition. | As stated; add verified mobile number as a Could. | Open |
-| AS-02 | A payment provider with hosted checkout and signed webhooks takes card payments and refunds. Card data never reaches MatchPass. | Buying (FR-10) and refunds (FR-27) can't work without one; it's missing from the Confluence design (DFD gap G1). | Hosted checkout, test mode only. | Open |
-| AS-03 | Turnstile partners validate tickets online, with a short offline fallback list of valid ticket codes per match. | Offline fallback clashes with instantly invalidating transferred or resold tickets (RC-05). | Online first; offline list refreshed every 60 s; transferred tickets get a new code. | Open |
+| AS-01 | A "verified fan" is an account with a verified email address that has passed the purchase checks (limits and bot checks). | The success metric (D-05) depends on it and it can't be measured without a definition. | As stated; add verified mobile number as a Could. | Agreed (D-13) |
+| AS-02 | A payment provider with hosted checkout and signed webhooks takes card payments and refunds. Card data never reaches MatchPass. | Buying (FR-10) and refunds (FR-27) can't work without one; it's missing from the Confluence design (DFD gap G1). | Hosted checkout, test mode only. | Agreed (D-14) |
+| AS-03 | Turnstile partners validate tickets online, with a short offline fallback list of valid ticket codes per match. | Offline fallback clashes with instantly invalidating transferred or resold tickets (RC-05). | Online first; offline list refreshed every 60 s; transferred tickets get a new code. | Agreed (D-15) |
 | AS-04 | Purchase limit is 4 tickets per fan per match, set by the club per fixture within a platform maximum of 8. | KAN-25 and KAN-30 require limits but give no number. | As stated. | Open |
 | AS-05 | Data is hosted in one UK or EU AWS region. | Fans' personal and health data; data residency is not stated anywhere. | eu-west-2 (London). | Open |
 | AS-06 | Retention: ID documents deleted 7 days after the match; accessibility evidence 12 months after last use or on request; chat logs 30 days; audit log 2 years. | KAN-42 and KAN-45 say "short" and "when no longer needed", which can't be tested. | As stated. | Open |
@@ -106,7 +110,7 @@ Nothing here is agreed until Owais says so.
 | ID | Requirement | Users | Priority | Status | Trace |
 | --- | --- | --- | --- | --- | --- |
 | FR-10 | Fans can browse and search fixtures and released prices for every club. | P-01 | Must | Agreed | KAN-24 |
-| FR-11 | Fans can choose seats and check out (test payments only) and receive digital tickets. | P-01 | Must | Open (AS-02) | KAN-25 |
+| FR-11 | Fans can choose seats and check out (test payments only) and receive digital tickets. | P-01 | Must | Agreed | KAN-25 |
 | FR-12 | Seats are held for a fixed time during checkout and released if payment doesn't complete. | P-01 | Must | Draft | new (RC-02) |
 | FR-13 | Each fan can buy no more than the purchase limit per match. | P-01 | Must | Open (AS-04) | KAN-25, KAN-30 |
 | FR-14 | Fans can view their own orders and tickets. | P-01 | Must | Agreed | KAN-26 |
@@ -119,7 +123,7 @@ Nothing here is agreed until Owais says so.
 | ID | Requirement | Users | Priority | Status | Trace |
 | --- | --- | --- | --- | --- | --- |
 | FR-18 | Fans can list a spare ticket for resale at face value or less, including fees. | P-01 | Must | Agreed | KAN-28 |
-| FR-19 | When a resale completes, the seller's ticket is invalidated and the buyer receives a new ticket with a new code. | P-01, P-04 | Must | Open (AS-03) | KAN-28, KAN-29 (RC-05) |
+| FR-19 | When a resale completes, the seller's ticket is invalidated and the buyer receives a new ticket with a new code. | P-01, P-04 | Must | Agreed | KAN-28, KAN-29 (RC-05) |
 | FR-20 | Fans can transfer a ticket to another verified MatchPass fan; the old ticket is invalidated. | P-01 | Must | Agreed | KAN-29 |
 | FR-21 | High-demand fixtures use a queue, with bot detection and per-account limits. | P-01 | Must | Agreed | KAN-30 |
 | FR-22 | The face value of every ticket is fixed at the time of first sale and used for all resale checks. | P-01 | Must | Open (AS-09) | new (RC-11) |
@@ -132,7 +136,7 @@ Nothing here is agreed until Owais says so.
 | FR-24 | Club managers set up their own club's fixtures, prices and allocations, including unreleased prices. | P-03 | Must | Agreed | KAN-32 |
 | FR-25 | Club managers approve or reject refund requests for their own club, including chatbot-raised requests, which are clearly flagged. | P-03 | Must | Agreed | KAN-33 |
 | FR-26 | Club agents and managers see sales and revenue dashboards for their own club only. | P-02, P-03 | Should | Agreed | KAN-34 |
-| FR-27 | An approved refund is paid back to the original payment method and the ticket is invalidated. | P-01, P-03 | Must | Open (AS-02, AS-07) | new (RC-04) |
+| FR-27 | An approved refund is paid back to the original payment method and the ticket is invalidated. | P-01, P-03 | Must | Open (AS-07) | new (RC-04) |
 | FR-28 | Platform admins onboard a new club (club record, first club manager account). | P-06 | Must | Agreed | Roles matrix |
 
 ### 4.6 Partner API (KAN-7)
@@ -142,7 +146,7 @@ Nothing here is agreed until Owais says so.
 | FR-29 | Partners can check ticket availability for fixtures of clubs they are contracted with. | P-04 | Should | Agreed | KAN-35 |
 | FR-30 | Turnstile partners can confirm whether a ticket is valid. | P-04 | Must | Agreed | KAN-36 |
 | FR-31 | Platform admins issue, rotate and revoke one API key per partner, each with a usage plan and a list of contracted clubs. | P-06 | Must | Agreed | KAN-37 |
-| FR-32 | Turnstiles can keep validating if the partner API is unreachable, using a fallback list for that match. | P-04 | Should | Open (AS-03) | new (G6, RC-05) |
+| FR-32 | Turnstiles can keep validating if the partner API is unreachable, using a fallback list for that match. | P-04 | Should | Agreed | new (G6, RC-05) |
 
 ### 4.7 AI chatbot (KAN-8)
 
@@ -169,7 +173,7 @@ Nothing here is agreed until Owais says so.
 | DR-01 | The data inventory in [Appendix B](#appendix-b-data-inventory) is the agreed list of data types, owners and sensitivity. Accessibility evidence is special category (health) data. | Must | Agreed | Confluence: Systems, data and key threats |
 | DR-02 | Fan accounts are shared across clubs; orders, tickets, listings, refunds, fixtures and files are owned by one club. | Must | Agreed | KAN-19, KAN-23 |
 | DR-03 | Retention periods are fixed per data type (see AS-06) and recorded in the data inventory. | Must | Open (AS-06) | KAN-45 |
-| DR-04 | The success metric is computed from completed orders and resales: tickets reaching a verified fan at a price at or below face value, divided by tickets sold, per fixture and per club. | Must | Draft | Success metric (RC-01) |
+| DR-04 | The success metric is computed from completed orders and resales: tickets reaching a verified fan at a price at or below face value, divided by tickets sold, per fixture and per club. | Must | Agreed | Success metric (RC-01) |
 | DR-05 | The audit log may hold personal data; auditors see it read-only and it is covered by the same retention rule as other audit data. | Should | Draft | new (RC-09) |
 
 ## 6. Non-functional requirements (NFR-xx)
@@ -199,7 +203,7 @@ Nothing here is agreed until Owais says so.
 | NFR-21 | Supportability | Support agents can find a fan's account and see its status without seeing club sales. | Matrix rules hold | Role tests | Should | Draft | Roles matrix |
 | NFR-22 | Chatbot quality | Chatbot answers policy questions correctly and says when it doesn't know. | ≥ 90% correct on a 50-question test set | Evaluation set before every release | Could | Draft | KAN-38 |
 | NFR-23 | Browser support | Fan site and admin portal work in current Chrome, Edge, Firefox and Safari. | Last 2 versions | Browser test matrix | Should | Draft | new |
-| NFR-24 | Success metric reporting | The success metric is available per fixture and per club. | Within 24 h of each fixture | Report test with seeded data | Should | Open (AS-01) | Success metric |
+| NFR-24 | Success metric reporting | The success metric is available per fixture and per club. | Within 24 h of each fixture | Report test with seeded data | Should | Agreed | Success metric |
 
 ## 7. Security requirements (SR-xx)
 
@@ -208,7 +212,7 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | ID | Requirement | Test | Standard | Priority | Status | Trace |
 | --- | --- | --- | --- | --- | --- | --- |
 | SR-01 | Club ID always comes from the authenticated session, never from the request body, path or query. | Send another club's ID in body, path and query; expect no data | ASVS V4.2 | Must | Agreed | KAN-19 |
-| SR-02 | A request for another club's record gets the same response as a record that doesn't exist, and is logged and alerted. | Cross-club request returns not-found, creates audit record and alert | ASVS V4.2 | Must | Open (RC-10) | KAN-20 |
+| SR-02 | A request for another club's record gets the same response as a record that doesn't exist, and is logged and alerted. | Cross-club request returns not-found, creates audit record and alert | ASVS V4.2 | Must | Agreed | KAN-20 |
 | SR-03 | Row-level security in PostgreSQL enforces club isolation behind the API. | Query with API filter removed still returns only the session club's rows | ASVS V4.1 | Must | Agreed | KAN-21 |
 | SR-04 | Ownership check on every fan object lookup; object IDs are unguessable. | IDOR tests on orders, tickets, listings, refunds, files | ASVS V4.2 | Must | Agreed | KAN-26 |
 | SR-05 | Login and password reset are rate-limited; passwords checked against breached lists; error messages don't reveal whether an account exists. | Brute-force and enumeration tests | ASVS V2.1, V2.2 | Must | Agreed | KAN-15 |
@@ -220,7 +224,7 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | SR-11 | Only the ticket owner can transfer or list a ticket; transfers are rate-limited. | Non-owner transfer fails; rate limit test | ASVS V4.2, V11.1 | Must | Agreed | KAN-29 |
 | SR-12 | Ticket codes on screen rotate (time-based) so screenshots can't be reused; a code is valid for one entry only. | Replay a used code and an old screenshot; both rejected | ASVS V11.1 | Must | Draft | new (CH-06) |
 | SR-13 | WAF bot control and rate limits on sale routes; alerts on bulk-buying patterns. | Scripted bulk-buy test in QA triggers block and alert | ASVS V11.1 | Must | Agreed | KAN-30 |
-| SR-14 | Payment webhooks are signature-checked and the amount, currency and order are confirmed server-side before a ticket is issued. | Forged and altered webhooks are rejected | ASVS V13.2 | Must | Open (AS-02) | new (G1) |
+| SR-14 | Payment webhooks are signature-checked and the amount, currency and order are confirmed server-side before a ticket is issued. | Forged and altered webhooks are rejected | ASVS V13.2 | Must | Agreed | new (G1) |
 | SR-15 | Uploads: type and size checked, malware scanned in quarantine, encrypted private storage, per-club paths, access only through short-lived signed links. | Upload oversize, wrong type, EICAR test file and path traversal; all rejected | ASVS V12.1 to V12.5 | Must | Agreed | KAN-27, KAN-44 |
 | SR-16 | Partner API is read-only, returns no personal data, and is scoped to the partner's contracted clubs. | Partner key queries an uncontracted club; no data | ASVS V4.1, OWASP API1 | Must | Agreed | KAN-35 |
 | SR-17 | Ticket validation returns valid or invalid only; repeated invalid lookups from one key are rate-limited and alerted. | Enumeration test against validation endpoint | OWASP API4 | Must | Agreed | KAN-36 (CH-08) |
@@ -268,14 +272,14 @@ Needs only. Product choices belong to the architect (proposed AWS stack on the C
 
 ## 10. Open questions for Owais
 
-The blockers from the architect and security reviews, each with a recommended answer. "All as recommended" is a fine reply.
+Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as recommended, and are now decisions D-13 to D-16. Q5 is still open.
 
 | # | Question | Recommended answer | Unblocks |
 | --- | --- | --- | --- |
-| Q1 | What is a "verified fan"? | Verified email and passed purchase checks (AS-01). | D-05, DR-04, NFR-24 |
-| Q2 | Which payment model? | Hosted checkout, signed webhooks, test mode, refunds to the original method (AS-02, AS-07). | FR-11, FR-27, SR-14 |
-| Q3 | How do turnstiles work if the API is down, given transferred tickets must stop working? | Online first, offline list refreshed every 60 s, new code on every transfer or resale (AS-03). | FR-19, FR-32 |
-| Q4 | Cross-club requests: 404 (KAN-20) or 403 (draft HLD)? | Return not-found to the caller, but log and alert internally as a denied cross-club attempt (RC-10). | SR-02 |
+| Q1 | What is a "verified fan"? | Verified email and passed purchase checks (AS-01). | D-05, DR-04, NFR-24 (decided: D-13) |
+| Q2 | Which payment model? | Hosted checkout, signed webhooks, test mode, refunds to the original method (AS-02, AS-07). | FR-11, FR-27, SR-14 (decided: D-14) |
+| Q3 | How do turnstiles work if the API is down, given transferred tickets must stop working? | Online first, offline list refreshed every 60 s, new code on every transfer or resale (AS-03). | FR-19, FR-32 (decided: D-15) |
+| Q4 | Cross-club requests: 404 (KAN-20) or 403 (draft HLD)? | Return not-found to the caller, but log and alert internally as a denied cross-club attempt (RC-10). | SR-02 (decided: D-16) |
 | Q5 | MFA strength for staff? | Passkeys or security keys for platform admins, authenticator app minimum for club staff (CH-01). | SR-06 |
 
 ## 11. Traceability: Jira tickets to requirements
@@ -299,6 +303,7 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.1 | 2026-12-06 | Owais agreed all four architect blockers as recommended: D-13 to D-16 added; AS-01, AS-02, AS-03 agreed; dependent rows moved to Agreed. | RC-01, RC-02, RC-05, RC-10 |
 | v1 | 2026-12-06 | First numbered requirements set, built from Jira KAN-1 to KAN-49, the three Confluence pages and the draft DFD/HLD. Architect findings RC-01 to RC-16 and security findings CH-01 to CH-12 already folded in as Draft or Open rows. | Product owner, architect and security review |
 
 ## Appendix A: Roles and access
