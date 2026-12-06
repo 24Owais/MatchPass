@@ -1,6 +1,6 @@
 # Design
 
-> Fictional company, fake data only (clubs: Brennock Rovers, Ashdane Albion). Source: Confluence page "Systems, data and key threats". See [architecture.md](architecture.md) for the diagram, [tech-stack.md](tech-stack.md) for services, and [requirements/](requirements/) for the backlog and roles.
+> Fictional company, fake data only (clubs: Brennock Rovers, Ashdane Albion). Source: Confluence page "Systems, data and key threats". See [architecture.md](architecture.md) for the diagram, [dfd.md](dfd.md) for the data flow diagram, [hld.md](hld.md) for the high-level design, [tech-stack.md](tech-stack.md) for services, and [requirements/](requirements/) for the backlog and roles.
 
 MatchPass is one multi-tenant website and app where fans buy and resell football tickets for every club, always at face value or less.
 
