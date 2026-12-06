@@ -6,10 +6,10 @@
 
 | In scope | Not yet in scope |
 | --- | --- |
-| Requirements v1, roles matrix, risk appetite, data inventory and threats T1 to T12 in [../design.md](../design.md) | Full STRIDE threat model on the data flow diagram (KAN-13): waits for the DFD in PR 2 to be merged |
+| Requirements v1, roles matrix, risk appetite, data inventory and threats T1 to T12 (appendices of [requirements.md](requirements.md)) | Full STRIDE threat model on the data flow diagram (KAN-13): waits for the DFD in PR 2 to be merged |
 | AI chatbot against OWASP Top 10 for LLM Applications (2025) | Penetration testing (a scan is not a pen test) |
 
-Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list), LINDDUN for fans' personal data, OWASP ASVS 4.0 Level 2, OWASP API Security Top 10, OWASP LLM Top 10 and MITRE ATLAS for the chatbot.
+Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list in requirements.md Appendix C), LINDDUN for fans' personal data, OWASP ASVS 4.0 Level 2, OWASP API Security Top 10, OWASP LLM Top 10 and MITRE ATLAS for the chatbot.
 
 ## 2. Security principles for the architect (SP-xx)
 
