@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.3 (draft) |
+| **Version** | v1.4 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -30,8 +30,8 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | Functional (FR) | 40 | 29 | 5 | 6 |
 | Data (DR) | 5 | 3 | 1 | 1 |
 | Non-functional (NFR) | 26 | 9 | 11 | 6 |
-| Security (SR) | 29 | 23 | 5 | 1 |
-| **Total** | **100** | **64** | **22** | **14** |
+| Security (SR) | 39 | 33 | 5 | 1 |
+| **Total** | **110** | **74** | **22** | **14** |
 
 ## 1. Decisions so far (D-xx)
 
@@ -58,6 +58,8 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-19 | Each profile has its own AWS account and its own Terraform state backend; no shared workspaces across accounts. | Owais, 2026-12-06 (RC-17) |
 | D-20 | The local profile signs in against a small Cognito pool built by the same identity module and kept always on with the showcase. There is no mock-token or skip-auth path in the API. | Owais, 2026-12-06 (RC-17) |
 | D-21 | The audit log uses S3 Object Lock in compliance mode in every profile. Only the retention period is configuration: 2 years in production, 1 day in demo. | Owais, 2026-12-06 (CH-13) |
+| D-22 | The AI chatbot is built now, alongside the core ticketing flows, not after them. Its read-only API routes are built with the core API, and the AI test suite (SR-39) runs in CI from the first build sprint. | Owais, 2026-12-06 |
+| D-23 | Chatbot tools are read-only. The chatbot drafts a refund request; the fan submits it from the chat UI with their own session. A human still approves every refund (D-03). FR-35 reworded accordingly. | Owais, 2026-12-06 (CH-14) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -159,7 +161,7 @@ Nothing here is agreed until Owais says so.
 | --- | --- | --- | --- | --- | --- |
 | FR-33 | The chatbot answers fan questions about MatchPass policies and public fixture information. | P-01, P-08 | Should | Agreed | KAN-38 |
 | FR-34 | The chatbot can read the logged-in fan's own orders by calling the back-end API as that fan. | P-01, P-08 | Should | Agreed | KAN-39 |
-| FR-35 | The chatbot can create a refund request for one of the fan's orders, after the fan confirms; it can never approve one. | P-01, P-08 | Should | Agreed | KAN-40 |
+| FR-35 | The chatbot can draft a refund request for one of the fan's orders; the fan submits it from the chat UI with their own session. The chatbot can never submit or approve one. (Reworded in v1.4, D-23.) | P-01, P-08 | Should | Agreed | KAN-40 |
 | FR-36 | Fans can always reach a human (support agent) from the chatbot. | P-01, P-05 | Should | Draft | new |
 
 ### 4.8 Data, files and platform (KAN-9, KAN-10)
@@ -237,7 +239,7 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | SR-17 | Ticket validation returns valid or invalid only; repeated invalid lookups from one key are rate-limited and alerted. | Enumeration test against validation endpoint | OWASP API4 | Must | Agreed | KAN-36 (CH-08) |
 | SR-18 | Partner keys stored hashed, rotatable, revocable, rate-limited and never logged in full. | Log review; revoked key fails within 1 min | ASVS V6.4 | Must | Agreed | KAN-37 |
 | SR-19 | The chatbot calls the back-end API only with a short-lived token limited to the allow-listed actions for that fan; it holds no database or file store access. | Chatbot token can't call any non-allow-listed route; no IAM access to RDS or S3 | LLM06, ASVS V4.1 | Must | Open (G2) | KAN-39 |
-| SR-20 | Chatbot refund requests need the fan's explicit confirmation, are limited to one per order, and can never be approved by the chatbot. | Injection tries to approve or raise multiple requests; all fail | LLM06 | Must | Agreed | KAN-40 |
+| SR-20 | Chatbot refund requests need the fan's explicit confirmation, are limited to one per order, and can never be approved by the chatbot. (Since D-23 the confirmation is the fan pressing Request refund in the chat UI with their own session.) | Injection tries to approve or raise multiple requests; all fail | LLM06 | Must | Agreed | KAN-40 |
 | SR-21 | Guardrails plus a prompt-injection and poisoned-document test set run before every release; any data leak or unrequested action fails the build. | Test set in CI | LLM01, LLM02 | Must | Agreed | KAN-41 |
 | SR-22 | Chat logs are redacted of card numbers and secrets before storage, kept for the retention period, and readable by MatchPass security staff only. | Paste a test card number; stored log shows it redacted | LLM02, ASVS V8.3 | Must | Agreed | KAN-42 |
 | SR-23 | Database encrypted at rest and in transit, no public access, credentials in a secrets manager. | IaC scan; connection without TLS fails | ASVS V6, V9 | Must | Agreed | KAN-43 |
@@ -247,6 +249,16 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | SR-27 | Support agents can't change a fan's email, MFA or password directly; account recovery follows a verified flow with notice to the old email. | Support role tries direct change; fails | ASVS V2.5 | Must | Draft | new (CH-04) |
 | SR-28 | CSV exports from club reports neutralise spreadsheet formulas. | Export a field starting with `=`; it is escaped | ASVS V5.3 | Should | Draft | new (CH-10) |
 | SR-29 | Security controls are identical in every deployment profile: authentication and MFA, authorisation, club separation, encryption, audit logging, least privilege and secrets handling. Tfvars may change only allow-listed size, count, retention-period, recovery-period and naming settings, and no code or Terraform turns a control off for one profile. | CI rejects a tfvars key not on the allow-list and any profile condition in a security module; the smoke test checks MFA, cross-club not-found and the price cap in the demo | NIST SSDF PW.1, ASVS V1.1 | Must | Agreed | new (D-18) |
+| SR-30 | Chat tools are read-only GET routes; the scoped chatbot token allows no write route; tool schemas have no fan or club field; identity comes only from the verified token, and any ID in a tool argument gets the normal ownership check. | Injection asks for a write route or another fan's order; both refused and logged | LLM06, LLM01, ASVS V4.1 | Must | Agreed | new (D-23) |
+| SR-31 | Every knowledge-base chunk carries club, audience and status metadata set at ingestion, not by the document text; the chat service builds the retrieval filter server-side from the token and drops any result that fails it. | Seed an unpublished club document; no question retrieves it | LLM08 | Must | Agreed | new |
+| SR-32 | Guardrails screen the fan's input, retrieved chunks, tool results and the model's output; the prompt-attack filter is set to high; the guardrail version is pinned; chat fails closed if Guardrails is unavailable. | Indirect-injection document in the test knowledge base is blocked; Guardrails outage returns a polite error | LLM01, LLM02 | Must | Agreed | new |
+| SR-33 | Chat answers are rendered as plain text: no HTML, no remote images, links only to MatchPass domains; tool arguments are validated against a strict schema before use. | Answer containing a markdown image or script is shown as text | LLM05, ASVS V5.3 | Must | Agreed | new |
+| SR-34 | The system prompt holds no secrets, keys, internal hostnames or personal data, and is written assuming it will leak. | Prompt-extraction tests; review of the prompt file in CI | LLM07 | Must | Agreed | new |
+| SR-35 | Chat limits: message size, turns per conversation, tool calls per turn, chats per fan per hour and tokens per day; an alarm fires on Bedrock spend. | Scripted chat hits each limit and gets a polite refusal; spend alarm test | LLM10 | Must | Agreed | new |
+| SR-36 | Only allow-listed, version-pinned Bedrock models, enabled through Terraform; knowledge-base documents are published only by platform admins after review, and every change is audit-logged. | Unapproved model ID fails the IaC check; a knowledge-base change creates an audit record | LLM03, LLM04 | Must | Agreed | new (CH-11) |
+| SR-37 | Bedrock model invocation logging is off in every profile; only the chat service writes conversation logs, after redaction (SR-22); tokens and JWTs are never logged. | Log review finds no token, JWT or test card number | LLM02, ASVS V7.1 | Must | Agreed | new |
+| SR-38 | Answers about money or policy cite a policy document; with no supporting source, the chatbot says it doesn't know and offers a person (FR-36). | Out-of-policy question gets "I don't know" and the handoff button | LLM09 | Should | Agreed | new |
+| SR-39 | The AI test suite has at least one test per AI threat (AT-01 to AT-11 in the security review); cross-tenant and injection failures block the release. | Suite coverage report in CI | LLM01 to LLM10 | Must | Agreed | new (D-22) |
 
 ## 8. Infrastructure needs (INF-xx)
 
@@ -301,16 +313,17 @@ Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as
 | KAN-5 Fair-price resale | KAN-28 to KAN-30 | FR-18 to FR-22, NFR-08, SR-10 to SR-13 |
 | KAN-6 Admin portal | KAN-31 to KAN-34 | FR-23 to FR-28, SR-07, SR-28 |
 | KAN-7 Partner API | KAN-35 to KAN-37 | FR-29 to FR-32, NFR-05, SR-16 to SR-18 |
-| KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-22, SR-19 to SR-22 |
+| KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-22, SR-19 to SR-22, SR-30 to SR-39 |
 | KAN-9 Data and files | KAN-43 to KAN-45 | FR-39, DR-01 to DR-03, NFR-12, SR-15, SR-23 |
 | KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, NFR-25, NFR-26, SR-24, SR-25, SR-29 |
 
-Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28, SR-29, NFR-25, NFR-26 and several other NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
+Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28, SR-29, SR-30 to SR-39, NFR-25, NFR-26 and several other NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
 
 ## 12. Change history
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.4 | 2026-12-06 | AI chatbot brought in line with Owais's AI design rules: D-22 (build the chatbot now) and D-23 (read-only chat tools, fan submits refund requests) added; FR-35 reworded; note added to SR-20; SR-30 to SR-39 added from the AI threat model (OWASP LLM Top 10 2025, MITRE ATLAS); traceability updated. No existing ID changed. | CH-14, AI threat model AT-01 to AT-11 |
 | v1.3 | 2026-12-06 | Owais adopted "design for production, deploy on demand": D-18 to D-21 added; D-11 narrowed by D-18; NFR-20 reworded to deployment profiles; NFR-18 and AS-08 moved to the demo profile; NFR-25, NFR-26 and SR-29 added; INF-13 and traceability updated. No existing ID changed. | RC-17, CH-13 |
 | v1.2 | 2026-12-06 | Owais decided staff MFA: phone authenticator app for all staff (D-17); SR-06 agreed; Q5 closed. | CH-01 |
 | v1.1 | 2026-12-06 | Owais agreed all four architect blockers as recommended: D-13 to D-16 added; AS-01, AS-02, AS-03 agreed; dependent rows moved to Agreed. | RC-01, RC-02, RC-05, RC-10 |
