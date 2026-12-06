@@ -1,6 +1,6 @@
 # Traceability: requirements to diagrams
 
-> Fictional company for training purposes. Version 0.1 (draft), 2026-12-06. Maps every FR and NFR in [requirements.md](requirements/requirements.md) v1.2 to the diagram elements that serve it.
+> Fictional company for training purposes. Version 0.2 (draft), 2026-12-06. Maps every FR and NFR in [requirements.md](requirements/requirements.md) v1.3 to the diagram elements that serve it.
 
 **Where the IDs come from:** J-xx = [journeys.md](journeys.md) · L0 / P, D, E, F = [dfd.md](dfd.md) Level 0 and Level 1 · 5.x, 6.x, L2-x, Cx = dfd.md Level 2 · entities = [data-model.md](data-model.md) · ADR-xx = [adr.md](adr.md) · HLD = [hld.md](hld.md).
 
@@ -70,13 +70,15 @@
 | NFR-15 | Mobile and offline tickets | J-04; P1 |
 | NFR-16 | UTC times | FIXTURE.kickoff_utc |
 | NFR-17 | Observability | HLD monitoring; J-05 alert |
-| NFR-18 | Dev cost ceiling | ADR-01, ADR-04 |
+| NFR-18 | Demo profile cost ceiling | ADR-01, ADR-04; deployment profiles (D-18) |
 | NFR-19 | Fake data, test payments | E4 (test mode); all titles |
-| NFR-20 | Same Terraform per environment | ADR-08; HLD deployment |
+| NFR-20 | Same Terraform modules per deployment profile | ADR-08; HLD deployment; D-18, D-19 |
 | NFR-21 | Support sees accounts, not sales | P2 → P5 role check |
 | NFR-22 | Chatbot quality | 6.2, D7 |
 | NFR-23 | Browser support | P1, P2 (not a diagram concern) |
 | NFR-24 | Success metric reporting | ADR-04 outbox |
+| NFR-25 | Tags on every resource | Not drawn yet: Terraform default tags (D-18) |
+| NFR-26 | Demo smoke test | Not drawn yet: demo plan (D-18) |
 
 ## Components with no requirement
 
@@ -90,3 +92,9 @@
 1. FR-06 (disable staff) and FR-17 (delete account) have no journey yet.
 2. NFR-13 recovery: backup and restore flows aren't drawn.
 3. Closed: Level 1 now routes chat through the API (ADR-05) and uses the outbox instead of MSK (ADR-04).
+
+## Change history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.2 | 2026-12-06 | Requirements v1.3: NFR-18 and NFR-20 reworded for deployment profiles (D-18); NFR-25 and NFR-26 added. |
