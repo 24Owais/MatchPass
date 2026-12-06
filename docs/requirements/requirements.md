@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.2 (draft) |
+| **Version** | v1.3 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -29,9 +29,9 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | --- | --- | --- | --- | --- |
 | Functional (FR) | 40 | 29 | 5 | 6 |
 | Data (DR) | 5 | 3 | 1 | 1 |
-| Non-functional (NFR) | 24 | 7 | 11 | 6 |
-| Security (SR) | 28 | 22 | 5 | 1 |
-| **Total** | **97** | **61** | **22** | **14** |
+| Non-functional (NFR) | 26 | 9 | 11 | 6 |
+| Security (SR) | 29 | 23 | 5 | 1 |
+| **Total** | **100** | **64** | **22** | **14** |
 
 ## 1. Decisions so far (D-xx)
 
@@ -47,13 +47,17 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-08 | Platform admins cannot read club sales or fans' orders. | Confluence: Roles and access |
 | D-09 | Nobody, including platform admins, can change or delete the audit log. | Confluence: Roles and access; KAN-48 |
 | D-10 | Fictional clubs and fake data only. Test payments only. | KAN-11, KAN-25 |
-| D-11 | All infrastructure as code (Terraform), dev, staging and production, torn down after each session. | KAN-46 |
+| D-11 | All infrastructure as code (Terraform), dev, staging and production, torn down after each session. (Narrowed by D-18: only the demo profile is created and torn down.) | KAN-46 |
 | D-12 | No code before requirements, design and security review are agreed. | KAN-1, KAN-14 |
 | D-13 | A "verified fan" is an account with a verified email that has passed the purchase checks. Resales count at the final price paid, including fees. | Owais, 2026-12-06 (RC-01, AS-01) |
 | D-14 | Payments use a hosted checkout with signed webhooks, in test mode. Card data never reaches MatchPass. | Owais, 2026-12-06 (RC-02, AS-02) |
 | D-15 | Every transfer or resale issues a new ticket code. Turnstiles validate online first, with an offline list refreshed every 60 seconds. | Owais, 2026-12-06 (RC-05, AS-03) |
 | D-16 | A request for another club's record returns not-found to the caller, and is logged and alerted internally as a denied cross-club attempt. | Owais, 2026-12-06 (RC-10) |
 | D-17 | All staff, including platform admins, use MFA with a phone authenticator app (TOTP). SMS codes are not allowed. | Owais, 2026-12-06 (CH-01, Q5) |
+| D-18 | **Design for production, deploy on demand.** One architecture and one codebase: diagrams, HLD, ADRs and code describe the full production system. Four deployment profiles use the same Terraform modules and differ only by configuration (tfvars): **production** (full design, documented, not run; includes a staging account, also not run), **demo** (one account, small sizes, created before a demo and destroyed after), **showcase** (static front end and recorded walkthrough, always on), **local** (laptop, free). "Dev" is retired. Security never differs between profiles (SR-29). | Owais, 2026-12-06 (RC-17) |
+| D-19 | Each profile has its own AWS account and its own Terraform state backend; no shared workspaces across accounts. | Owais, 2026-12-06 (RC-17) |
+| D-20 | The local profile signs in against a small Cognito pool built by the same identity module and kept always on with the showcase. There is no mock-token or skip-auth path in the API. | Owais, 2026-12-06 (RC-17) |
+| D-21 | The audit log uses S3 Object Lock in compliance mode in every profile. Only the retention period is configuration: 2 years in production, 1 day in demo. | Owais, 2026-12-06 (CH-13) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -68,7 +72,7 @@ Nothing here is agreed until Owais says so.
 | AS-05 | Data is hosted in one UK or EU AWS region. | Fans' personal and health data; data residency is not stated anywhere. | eu-west-2 (London). | Open |
 | AS-06 | Retention: ID documents deleted 7 days after the match; accessibility evidence 12 months after last use or on request; chat logs 30 days; audit log 2 years. | KAN-42 and KAN-45 say "short" and "when no longer needed", which can't be tested. | As stated. | Open |
 | AS-07 | Club ticket office agents can view refund requests but only club managers approve them (as in the matrix), and refunds always go back to the original payment method. | Approval capacity on match days and where the money goes are not stated. | As stated. | Open |
-| AS-08 | Cost ceiling: dev environment no more than £75 a month when idle; production ceiling to be set before launch. | Risk appetite says "low" for cost overruns but gives no number; EKS, MSK and Multi-AZ RDS are expensive. | As stated; defer MSK. | Open |
+| AS-08 | Cost ceiling: the demo profile leaves nothing running between demos (£0 idle) and costs no more than £10 per demo run; the demo account has a £25 monthly budget with alerts; the showcase costs no more than £10 a month; production cost is estimated per month in the HLD, not spent. | Risk appetite says "low" for cost overruns but gives no number; EKS, NAT gateways and WAF bot control charge by the hour. | As stated; figures to be confirmed against the HLD cost table (AWS Pricing Calculator, eu-west-2). | Open |
 | AS-09 | Face value is the price the original buyer paid for that ticket, including booking fees, not the club's current price. | Prices can change after a sale; the cap needs one fixed number. | As stated. | Open |
 | AS-10 | A fan can delete their account. Club order records are kept for finance with the fan's personal details removed. | Erasure requests vs club records; not covered by any ticket. | As stated. | Open |
 
@@ -198,13 +202,15 @@ Nothing here is agreed until Owais says so.
 | NFR-15 | Mobile | The fan site and digital tickets work on mobile; tickets display offline once downloaded. | Last 2 versions of iOS Safari and Android Chrome | Device test matrix | Must | Draft | KAN-4 |
 | NFR-16 | Time handling | All times stored in UTC and shown in the fixture's local time; kick-off changes update tickets and notify holders. | 0 wrong-time tickets | Tests across clock changes | Should | Draft | new |
 | NFR-17 | Observability | Logs, metrics and alerts for every component; security alerts as in SR-24. | Alert within 5 min | Alert tests in staging | Must | Agreed | KAN-49 |
-| NFR-18 | Cost ceiling | Dev environment idle cost stays under the ceiling; budget alert set before first deploy. | £75/month idle (dev) | AWS Budgets alert; teardown check | Must | Open (AS-08) | KAN-46 |
+| NFR-18 | Cost ceiling | The demo profile leaves nothing running between demos and stays under the per-run ceiling; budget alerts are live in the demo account before its first deploy. | £0 between demos; per-run ceiling (AS-08) | AWS Budgets alert; leftovers check after teardown | Must | Open (AS-08) | KAN-46 |
 | NFR-19 | Test data | Only fictional clubs and fake data in every environment; test payments only. | 0 real records | Data review; payment provider in test mode | Must | Agreed | KAN-11, KAN-25 |
-| NFR-20 | Environments | Dev, staging and production built from the same Terraform; destroyable after each session. | Full rebuild < 1 h | Teardown and rebuild in CI | Must | Agreed | KAN-46 |
+| NFR-20 | Environments | All deployment profiles (D-18) are built from the same Terraform modules and differ only by tfvars; the demo profile is created and destroyed with one command each. | Full demo rebuild < 1 h | Create, smoke test and destroy the demo profile | Must | Agreed | KAN-46 |
 | NFR-21 | Supportability | Support agents can find a fan's account and see its status without seeing club sales. | Matrix rules hold | Role tests | Should | Draft | Roles matrix |
 | NFR-22 | Chatbot quality | Chatbot answers policy questions correctly and says when it doesn't know. | ≥ 90% correct on a 50-question test set | Evaluation set before every release | Could | Draft | KAN-38 |
 | NFR-23 | Browser support | Fan site and admin portal work in current Chrome, Edge, Firefox and Safari. | Last 2 versions | Browser test matrix | Should | Draft | new |
 | NFR-24 | Success metric reporting | The success metric is available per fixture and per club. | Within 24 h of each fixture | Report test with seeded data | Should | Agreed | Success metric |
+| NFR-25 | Tagging | Every cloud resource carries the tags Project, Profile, Owner, ManagedBy and DataClass; demo resources also carry ExpiresAt. | 100% of resources | Terraform provider default tags; CI tag check; leftovers check after teardown finds nothing tagged demo | Must | Agreed | new (D-18) |
+| NFR-26 | Demo readiness | A scripted smoke test passes against the demo profile before every live demo; if it fails, the recorded walkthrough is used instead. | 100% of demos | Smoke test run in the pre-flight checks of the demo plan | Must | Agreed | new (D-18) |
 
 ## 7. Security requirements (SR-xx)
 
@@ -240,6 +246,7 @@ Draft security requirements from the Jira tickets and the security review. Each 
 | SR-26 | MatchPass email domain uses SPF, DKIM and DMARC at enforcement, and emails never include another fan's details or a list of other recipients. | DNS check; send test email and inspect headers | ASVS V14 | Must | Draft | new (CH-09) |
 | SR-27 | Support agents can't change a fan's email, MFA or password directly; account recovery follows a verified flow with notice to the old email. | Support role tries direct change; fails | ASVS V2.5 | Must | Draft | new (CH-04) |
 | SR-28 | CSV exports from club reports neutralise spreadsheet formulas. | Export a field starting with `=`; it is escaped | ASVS V5.3 | Should | Draft | new (CH-10) |
+| SR-29 | Security controls are identical in every deployment profile: authentication and MFA, authorisation, club separation, encryption, audit logging, least privilege and secrets handling. Tfvars may change only allow-listed size, count, retention-period, recovery-period and naming settings, and no code or Terraform turns a control off for one profile. | CI rejects a tfvars key not on the allow-list and any profile condition in a security module; the smoke test checks MFA, cross-club not-found and the price cap in the demo | NIST SSDF PW.1, ASVS V1.1 | Must | Agreed | new (D-18) |
 
 ## 8. Infrastructure needs (INF-xx)
 
@@ -259,7 +266,7 @@ Needs only. Product choices belong to the architect (proposed AWS stack on the C
 | INF-10 | Scheduled jobs for retention and deletion. | FR-39 |
 | INF-11 | Transactional email with domain authentication. | FR-40, SR-26 |
 | INF-12 | Event stream for reporting; not needed in release one if reports run from the database. | FR-26 (RC-15) |
-| INF-13 | Three environments built from code, destroyable, with budget alerts. | NFR-18, NFR-20 |
+| INF-13 | Four deployment profiles (production, demo, showcase, local) from the same modules; demo destroyable with one command; budget alerts and tags. | NFR-18, NFR-20, NFR-25, D-18 |
 | INF-14 | CI/CD with the five scanner types. | SR-25 |
 
 ## 9. Out of scope for release one
@@ -296,14 +303,15 @@ Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as
 | KAN-7 Partner API | KAN-35 to KAN-37 | FR-29 to FR-32, NFR-05, SR-16 to SR-18 |
 | KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-22, SR-19 to SR-22 |
 | KAN-9 Data and files | KAN-43 to KAN-45 | FR-39, DR-01 to DR-03, NFR-12, SR-15, SR-23 |
-| KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, SR-24, SR-25 |
+| KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, NFR-25, NFR-26, SR-24, SR-25, SR-29 |
 
-Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28 and several NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
+Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28, SR-29, NFR-25, NFR-26 and several other NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
 
 ## 12. Change history
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.3 | 2026-12-06 | Owais adopted "design for production, deploy on demand": D-18 to D-21 added; D-11 narrowed by D-18; NFR-20 reworded to deployment profiles; NFR-18 and AS-08 moved to the demo profile; NFR-25, NFR-26 and SR-29 added; INF-13 and traceability updated. No existing ID changed. | RC-17, CH-13 |
 | v1.2 | 2026-12-06 | Owais decided staff MFA: phone authenticator app for all staff (D-17); SR-06 agreed; Q5 closed. | CH-01 |
 | v1.1 | 2026-12-06 | Owais agreed all four architect blockers as recommended: D-13 to D-16 added; AS-01, AS-02, AS-03 agreed; dependent rows moved to Agreed. | RC-01, RC-02, RC-05, RC-10 |
 | v1 | 2026-12-06 | First numbered requirements set, built from Jira KAN-1 to KAN-49, the three Confluence pages and the draft DFD/HLD. Architect findings RC-01 to RC-16 and security findings CH-01 to CH-12 already folded in as Draft or Open rows. | Product owner, architect and security review |
