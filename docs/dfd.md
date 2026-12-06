@@ -1,8 +1,16 @@
 # Data flow diagram (Level 1)
 
-> Fictional company, fake data only. Input for the STRIDE session (KAN-13). Drawn from [design.md](design.md), [architecture.md](architecture.md), [tech-stack.md](tech-stack.md) and [requirements/roles-and-access.md](requirements/roles-and-access.md). See [hld.md](hld.md) for the high-level design.
+> Fictional company, fake data only. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
 
-**How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, as defined in design.md). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. Items marked **(assumed)** are not in design.md yet and need confirming.
+**How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, defined below). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. Items marked **(assumed)** rest on open assumptions in requirements.md: the payment provider is AS-02 / INF-07 and the upload scanner is INF-05.
+
+## Trust boundaries
+
+1. **TB1 Internet → front doors** (fan site, admin portal, partner API): untrusted traffic; WAF, rate limits, authentication.
+2. **TB2 Front doors → back-end API**: every request re-checked for identity, role and club. The front end is never trusted to enforce rules.
+3. **TB3 Back-end API → data stores**: queries always filtered by club; the database enforces it too.
+4. **TB4 Back-end API ↔ chatbot**: everything the model says or asks for is untrusted; it can only call allow-listed actions, as the logged-in fan.
+5. **TB5 Uploaded documents → scanner, chatbot, staff**: uploads are untrusted content and may contain hidden instructions.
 
 ```mermaid
 flowchart LR
@@ -143,11 +151,11 @@ Use this as the session worksheet. Letters show which STRIDE categories normally
 
 ## Gaps to raise in the STRIDE session
 
-These came up while drawing the DFD and are not in the T1 to T12 register yet.
+These came up while drawing the DFD and are not in the T1 to T12 register (Appendix C) yet. Some already have requirements: G1 → SR-14, G2 → SR-19, G3 → SR-15, G5 → AS-08, G6 → FR-32.
 
 | # | Gap | STRIDE | Why it matters |
 | --- | --- | --- | --- |
-| G1 | **Payment provider is not in design.md.** Buying tickets (KAN-25) needs one. Forged "payment succeeded" webhooks would issue free tickets. | S, T | Use hosted checkout so card data never touches MatchPass; verify webhook signatures; confirm amount and order server-side |
+| G1 | **Payment provider was missing from the Confluence design** (now AS-02, SR-14). Buying tickets (KAN-25) needs one. Forged "payment succeeded" webhooks would issue free tickets. | S, T | Use hosted checkout so card data never touches MatchPass; verify webhook signatures; confirm amount and order server-side |
 | G2 | **Chat goes straight from the browser to the chatbot (F9)**, so the chatbot holds a live fan JWT. A prompt-injected chatbot could misuse it outside the allow-list. | E, S | Route chat through P5, or give the chatbot a down-scoped, short-lived token that only allows the allow-listed actions |
 | G3 | **Direct uploads to S3 (F16)** can be abused: oversize files, malware, or writing outside the intended path. | T, D, E | Signed URLs fix the key, size and content type; files land in quarantine until scanned |
 | G4 | **Chat logs (D6) hold personal data** and may capture things fans paste in, like card numbers. | I | Redact before storing; short retention; no staff browsing without a reason |

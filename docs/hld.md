@@ -1,6 +1,6 @@
 # High-level design
 
-> Fictional company, fake data only. Status: **draft for review**. Built from [design.md](design.md), [tech-stack.md](tech-stack.md) (proposed stack) and [requirements/](requirements/). The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
+> Fictional company, fake data only. Status: **draft for review**. Built from [requirements.md](requirements/requirements.md) and the proposed AWS stack from the Confluence page "Systems, data and key threats". The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
 
 ## 1. What we are building
 
@@ -76,7 +76,7 @@ flowchart TB
 
 **Why these choices**
 
-- **ALB in front of EKS, with CloudFront and WAF in front of the ALB** for fan and admin traffic; API Gateway only for the partner API, where we need per-partner keys and usage plans. This answers the "API Gateway or ALB" question in tech-stack.md. The API validates Cognito JWTs itself, so nothing depends on the edge for authorisation.
+- **ALB in front of EKS, with CloudFront and WAF in front of the ALB** for fan and admin traffic; API Gateway only for the partner API, where we need per-partner keys and usage plans. This answers the open "API Gateway or ALB" question. The API validates Cognito JWTs itself, so nothing depends on the edge for authorisation.
 - **Isolated data subnets** mean RDS has no route to the internet at all.
 - **VPC endpoints** keep S3, Secrets Manager, KMS and Bedrock traffic off the internet and let bucket policies require the endpoint.
 - **Audit log on S3 Object Lock in compliance mode**: not even the root user can delete or change records during retention (T10, KAN-48).
@@ -180,12 +180,12 @@ The chatbot never sees other fans' data because the API only returns what the fa
 
 ## 7. Recommended answers to open decisions
 
-These are in tech-stack.md under "Still to decide". Each is a recommendation for Owais to confirm.
+These were left open in the proposed stack. Each is a recommendation for Owais to confirm.
 
 | Decision | Recommendation | Why |
 | --- | --- | --- |
 | API Gateway or ALB in front of EKS | ALB for fan and admin traffic; API Gateway for partners only | Partners need keys and usage plans; everything else gets WAF on CloudFront and the ALB |
-| Is MSK needed for the first build? | Defer it. Write sales events to an outbox table in RDS and build reports from that | MSK is the most expensive item and adds a cross-club data store (gap G5) before we need it |
+| Is MSK needed for the first build? | Defer it (matches AS-08). Write sales events to an outbox table in RDS and build reports from that | MSK is the most expensive item and adds a cross-club data store (gap G5) before we need it |
 | Language and framework | Not decided here | Pick whatever the build sessions use; the design does not depend on it |
-| Payment provider | Add one with hosted checkout and signed webhooks | Missing from design.md; see DFD gap G1 |
-| Chat routing | Route chat through the back-end API, or give the chatbot a down-scoped token | Avoids the chatbot holding a full fan JWT; see DFD gap G2 |
+| Payment provider | Add one with hosted checkout and signed webhooks | Already assumed as AS-02 and SR-14; see DFD gap G1 |
+| Chat routing | Route chat through the back-end API, or give the chatbot a down-scoped token | Avoids the chatbot holding a full fan JWT; see DFD gap G2 and SR-19 |
