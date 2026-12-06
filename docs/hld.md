@@ -14,66 +14,82 @@ MatchPass is one multi-tenant website and app where fans buy, resell and transfe
 4. The resale price cap is enforced in the back end.
 5. Cheap to run and fully torn down after each session (Terraform).
 
-## 2. Deployment view (AWS)
+## 2. Production deployment (AWS)
 
-One AWS account per environment (dev, staging, production), each with the same Terraform. Everything except the edge services and Cognito sits inside a VPC.
+The full production design (D-18): one production account in eu-west-2, spread over two availability zones. Other profiles (staging, demo, local) reuse the same Terraform with smaller settings and are not drawn here.
 
 ```mermaid
 ---
-title: "HLD AWS deployment view (v0.3, 2026-12-06). Fictional company for training purposes."
+title: "HLD Production deployment, eu-west-2 (v0.4, 2026-12-06). Fictional company for training purposes."
 ---
 flowchart TB
     users([Fans, staff, partners])
 
-    subgraph AWS["AWS account per environment: dev, staging, prod"]
-        subgraph EDGE["Edge, global"]
-            cf1["CloudFront: fan site"]
-            cf2["CloudFront: admin portal"]
-            waf["AWS WAF<br/>bot control, rate limits"]
-            s3web[("S3: static front ends")]
-            cog["Cognito<br/>fan pool + staff pool"]
-            apigw["API Gateway<br/>partner keys, usage plans"]
-        end
+    subgraph GLOBAL["Global and edge"]
+        r53["Route 53<br/>fan, admin, partner domains"]
+        acm["ACM certificates"]
+        cf1["CloudFront: fan site"]
+        cf2["CloudFront: admin portal"]
+        waf["AWS WAF<br/>bot control, rate limits"]
+        s3web[("S3: static front ends")]
+    end
+
+    subgraph REGION["Production account, eu-west-2"]
+        cog["Cognito<br/>fan pool + staff pool, TOTP"]
+        apigw["API Gateway<br/>partner keys, usage plans"]
+        queue["Virtual waiting room<br/>ADR-09"]
 
         subgraph VPC["VPC"]
-            subgraph PUB["Public subnets"]
-                alb["Application Load Balancer<br/>WAF attached"]
-                nat["NAT gateway"]
+            alb["Application Load Balancer<br/>spans both AZs, WAF attached"]
+            subgraph AZA["Availability zone A"]
+                nata["NAT gateway A"]
+                eksa["EKS nodes A<br/>API, chatbot, scanner,<br/>retention jobs"]
+                rdsa[("RDS primary<br/>encrypted, RLS")]
             end
-            subgraph APP["Private app subnets"]
-                eks["EKS: back-end API pods<br/>chatbot orchestrator pods<br/>upload scanner job"]
+            subgraph AZB["Availability zone B"]
+                natb["NAT gateway B"]
+                eksb["EKS nodes B<br/>API, chatbot, scanner,<br/>retention jobs"]
+                rdsb[("RDS standby<br/>synchronous replica")]
             end
-            subgraph DATA["Isolated data subnets, no internet"]
-                rds[("RDS PostgreSQL<br/>Multi-AZ in prod, encrypted, RLS")]
-            end
-            vpce["VPC endpoints<br/>S3, Secrets Manager, KMS, Bedrock"]
+            vpce["VPC endpoints<br/>S3, ECR, Secrets Manager,<br/>KMS, Bedrock, SES"]
         end
 
-        subgraph MANAGED["Managed services via VPC endpoints"]
+        subgraph SVC["Regional services"]
+            ecr[("ECR<br/>scanned images")]
             s3[("S3 file store<br/>quarantine + per-club prefixes")]
             bed["Bedrock + Guardrails<br/>policy knowledge base"]
+            ses["SES<br/>transactional email"]
             sm["Secrets Manager + KMS"]
-            audit[("Audit log: S3 Object Lock<br/>compliance mode")]
+            audit[("Audit log<br/>S3 Object Lock, 2 years")]
+            athena["Athena<br/>audit search"]
         end
 
-        subgraph OBS["Monitoring"]
+        subgraph GOV["Monitoring and governance"]
             ct["CloudTrail"]
             cw["CloudWatch logs + alarms"]
             gd["GuardDuty + Security Hub"]
+            cfg["AWS Config rules"]
+            bud["AWS Budgets alerts"]
         end
     end
 
-    users --> cf1 & cf2 & apigw
+    users -->|DNS| r53
+    r53 --> cf1 & cf2 & apigw
+    acm -.-> cf1 & cf2 & alb & apigw
     users -.->|sign in| cog
     cf1 & cf2 --> waf
     cf1 & cf2 -->|static files| s3web
-    waf -->|"/api/*"| alb
+    waf -->|"/api/*"| queue --> alb
     apigw -->|VPC link| alb
-    alb --> eks
-    eks --> rds
-    eks --> vpce
-    vpce --> s3 & bed & sm & audit
-    eks -.-> cw
+    alb --> eksa & eksb
+    eksa & eksb --> rdsa
+    rdsa -.->|replication| rdsb
+    eksa --> nata
+    eksb --> natb
+    eksa & eksb --> vpce
+    vpce --> ecr & s3 & bed & ses & sm & audit
+    audit --> athena
+    eksa & eksb -.-> cw
     ct -.-> cw
 ```
 
