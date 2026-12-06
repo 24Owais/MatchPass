@@ -24,7 +24,7 @@ Types: gap, conflict, ambiguity, untestable, orphan, infeasible, solution-led, i
 | RC-04 | KAN-33, FR-25 | Gap | Approval is covered, but **nothing says what happens after approval**: where the money goes and what happens to the ticket. | Needs a refund call to the payment provider and ticket invalidation; affects turnstile data. | FR-27: refund to the original payment method, ticket invalidated (AS-07). | No | Open (AS-07) |
 | RC-05 | KAN-29, KAN-36, G6 | Conflict | **Offline turnstile fallback vs instant invalidation.** Transfers and resales must kill the old ticket immediately, but an offline list could still let the old one in. | Decides whether validation is online-only, cached, or code-rotating; a safety issue on match day. | New code on every transfer and resale (FR-19), online validation first, offline list refreshed every 60 s (AS-03, FR-32). | **Yes** | Resolved (D-15) |
 | RC-06 | Risk appetite "match days need higher availability" | Untestable | No numbers for availability, load or sale-opening peaks. | Drives queueing, autoscaling and Multi-AZ choices and cost. | NFR-02 (99.9% in match-day windows), NFR-03 (99.5% otherwise), NFR-06 (20,000 queued, 500 checkouts/min). | No | Draft |
-| RC-07 | KAN-46, proposed AWS stack | Conflict | **Cost vs proposed stack.** EKS, MSK and Multi-AZ RDS are expensive; cost overruns are "low" appetite with no ceiling number; everything is torn down each session. | The architect can't size anything without a ceiling. | Set a dev idle ceiling (AS-08, NFR-18); defer MSK; production ceiling before launch. | No | Open (AS-08) |
+| RC-07 | KAN-46, proposed AWS stack | Conflict | **Cost vs proposed stack.** EKS, MSK and Multi-AZ RDS are expensive; cost overruns are "low" appetite with no ceiling number; everything is torn down each session. | The architect can't size anything without a ceiling. | Set a dev idle ceiling (AS-08, NFR-18); defer MSK; production ceiling before launch. | No | Partly resolved: teardown and environments by D-18; ceiling Open (AS-08) |
 | RC-08 | KAN-42, KAN-45 | Untestable | Retention is "short" and "when no longer needed". | Retention drives storage lifecycle rules and deletion jobs. | Fixed periods (AS-06): ID docs 7 days after match, accessibility evidence 12 months after last use, chat logs 30 days, audit 2 years. | No | Open (AS-06) |
 | RC-09 | Roles matrix (Auditor "read-only, via audit log") | Ambiguity | Auditors read orders through the audit log, so the **audit log holds personal data**. Not stated anywhere. | Audit storage then needs personal-data controls and retention. | DR-05; minimise personal data in audit records (IDs, not names). | No | Draft |
 | RC-10 | KAN-20 vs draft HLD section 4 | Conflict | **KAN-20 says return 404** for another club's record; the draft HLD shows **403 + audit + alert**. | Both can't be implemented; affects the shared middleware. | Return not-found to the caller (hides existence), but record internally as a denied cross-club attempt and alert (SR-02). | **Yes** | Resolved (D-16) |
@@ -34,6 +34,7 @@ Types: gap, conflict, ambiguity, untestable, orphan, infeasible, solution-led, i
 | RC-14 | KAN-39, G2 | Solution-led / gap | Chat goes from browser to chatbot, which then holds a full fan token. | A prompt-injected chatbot could use the full token beyond the allow-list. | Down-scoped, short-lived chatbot token (SR-19), or route chat through the back-end API. | No | Open (G2) |
 | RC-15 | KAN-34, proposed stack (MSK) | Solution-led | MSK is named as a requirement-level choice and puts every club's sales events in one stream (G5). | Adds cost and a new cross-club data store before it's needed. | Make it a need only (INF-12); release one reports from the database. | No | Draft |
 | RC-16 | FR-40 | Gap | **No notifications requirement** at all, though buying, transfer, resale and refunds all need the fan told. | Adds an email service and a new leak path (see CH-09). | FR-40 plus SR-26. | No | Draft |
+| RC-17 | D-11, NFR-18, NFR-20, KAN-46 | Conflict | **Environment model vs "design for production".** Dev, staging and production all torn down after each session treats production as disposable, and cost reasons for the demo leak into production decisions. | The HLD and ADRs must describe one production system, with cheaper settings only as demo configuration. | Four deployment profiles from the same modules, differing only by tfvars (D-18); state per profile account (D-19); NFR-18 moved to the demo profile; NFR-20 reworded. | No | Resolved (D-18 to D-21) |
 
 ## Blockers for Owais
 
@@ -45,3 +46,9 @@ Types: gap, conflict, ambiguity, untestable, orphan, infeasible, solution-led, i
 4. **RC-10 404 or 403:** not-found to the caller, alert internally.
 
 Recorded as Q1 to Q4 and D-13 to D-16 in [requirements.md](requirements.md#10-open-questions-for-owais).
+
+## Change history
+
+| Date | Change |
+| --- | --- |
+| 2026-12-06 | Added RC-17 (environment model vs "design for production"); RC-07 partly resolved by D-18. Requirements v1.3. |

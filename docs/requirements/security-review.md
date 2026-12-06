@@ -24,9 +24,10 @@ Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list in 
 | SP-07 | Uploads are untrusted content: quarantined, scanned, never read by the chatbot. |
 | SP-08 | Least privilege for staff: platform admins run the platform, not the clubs' business. |
 | SP-09 | Personal data minimised: IDs in logs, not names; delete on schedule. |
-| SP-10 | Separate environments and accounts; nothing from dev can reach production data. |
+| SP-10 | Separate accounts per deployment profile (D-18, D-19); nothing in the demo, showcase or local profile can reach production data. |
 | SP-11 | Everything logged, nothing deletable: append-only audit. |
 | SP-12 | Secrets never in code, state or logs. |
+| SP-13 | Security is identical in every deployment profile. Profiles differ only in size, count, retention or recovery periods and names; never "if demo, skip security" (SR-29). |
 
 ## 3. Challenge log (CH-xx)
 
@@ -44,6 +45,7 @@ Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list in 
 | CH-10 | Club reports can be exported; nothing about formula injection. | A fan name like `=HYPERLINK(...)` runs in a club manager's spreadsheet. | Low | SR-28. | Drafted | Draft |
 | CH-11 | Policy knowledge base and fixture info feed the chatbot. Nothing controls who can change them. | A poisoned policy page (LLM04, ATLAS poisoning) changes chatbot answers for every fan. | Medium | KB content changed only by platform admins through review; changes audit-logged; included in the KAN-41 test set. | Awaiting Owais | Open |
 | CH-12 | Model and region: nothing says prompts aren't used for training or where the model runs. | Fans' personal data could leave the region (LINDDUN: disclosure, non-compliance). | Medium | Model in the same region (NFR-11); provider terms confirm no training on prompts. | Awaiting Owais | Open (AS-05) |
+| CH-13 | One-command teardown of the demo profile meets controls built to resist deletion: Object Lock audit log, KMS keys, Secrets Manager, RDS deletion protection. | The easy fix is to switch them off in the demo, which breaks SP-13. | Medium | Keep every control on. Shorten only periods AWS allows: audit retention 1 day (D-21), KMS deletion window 7 days, no Secrets Manager recovery window, RDS deletion protection off with no final snapshot. All protect fake data only. | Owais: agreed, 2026-12-06 | Resolved (D-21, SR-29) |
 
 ## 4. Attacker stories (AB-xx)
 
@@ -94,3 +96,9 @@ Scored against the risk appetite. Owners are proposed; Owais confirms.
 | Role | Name | Decision | Date |
 | --- | --- | --- | --- |
 | Accountable security engineer | Owais | Not signed off | |
+
+## Change history
+
+| Date | Change |
+| --- | --- |
+| 2026-12-06 | Added SP-13 and CH-13 for "design for production, deploy on demand" (D-18 to D-21, SR-29); SP-10 reworded from "dev" to deployment profiles. Reviewed against requirements v1.3. |
