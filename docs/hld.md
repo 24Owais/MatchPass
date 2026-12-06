@@ -1,6 +1,6 @@
 # High-level design
 
-> Fictional company, fake data only. Status: **draft for review**. Built from [requirements.md](requirements/requirements.md) and the proposed AWS stack from the Confluence page "Systems, data and key threats". The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
+> Fictional company for training purposes. Fake data only. Version 0.3 (draft), 2026-12-06, requirements v1.2. Status: **draft for review**. Decisions are recorded in [adr.md](adr.md). Built from [requirements.md](requirements/requirements.md) and the proposed AWS stack from the Confluence page "Systems, data and key threats". The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
 
 ## 1. What we are building
 
@@ -19,6 +19,9 @@ MatchPass is one multi-tenant website and app where fans buy, resell and transfe
 One AWS account per environment (dev, staging, production), each with the same Terraform. Everything except the edge services and Cognito sits inside a VPC.
 
 ```mermaid
+---
+title: "HLD AWS deployment view (v0.3, 2026-12-06). Fictional company for training purposes."
+---
 flowchart TB
     users([Fans, staff, partners])
 
@@ -103,12 +106,15 @@ flowchart TB
 Club isolation is checked in four places, so one mistake is not enough to leak data.
 
 ```mermaid
+---
+title: "HLD club isolation, four checks (v0.3, 2026-12-06). Fictional company for training purposes."
+---
 flowchart LR
     req["Staff request<br/>GET /clubs/{id}/sales"] --> jwt["1. API: verify JWT<br/>club ID read from token"]
     jwt --> rbac["2. API: route allows this role?<br/>path club ID must equal token club ID"]
     rbac --> rls["3. Database: RLS<br/>SET app.club_id = token club"]
     rls --> s3p["4. S3: IAM and signed URLs<br/>only that club's prefix"]
-    rbac -->|mismatch| deny["403 + audit + alert"]
+    rbac -->|mismatch| deny["Not found to caller<br/>audit + alert, D-16"]
 ```
 
 Partners get the same treatment: the API key maps to a partner, and the partner maps to a list of contracted clubs. Automated cross-club tests (KAN-22) run on every pull request.
@@ -118,6 +124,9 @@ Partners get the same treatment: the API key maps to a partner, and the partner 
 ### 5.1 Buy a ticket
 
 ```mermaid
+---
+title: "HLD buy a ticket (v0.3, 2026-12-06). Fictional company for training purposes."
+---
 sequenceDiagram
     autonumber
     actor Fan
@@ -143,6 +152,9 @@ sequenceDiagram
 ### 5.2 Chatbot refund request
 
 ```mermaid
+---
+title: "HLD chatbot refund request (v0.3, 2026-12-06). Fictional company for training purposes."
+---
 sequenceDiagram
     autonumber
     actor Fan

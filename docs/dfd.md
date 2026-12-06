@@ -1,10 +1,48 @@
-# Data flow diagram (Level 1)
+# Data flow diagrams (Level 0, 1 and 2)
 
-> Fictional company, fake data only. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
+> Fictional company for training purposes. Fake data only. Version 0.3 (draft), 2026-12-06, requirements v1.2. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
 
-**How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, defined below). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. Items marked **(assumed)** rest on open assumptions in requirements.md: the payment provider is AS-02 / INF-07 and the upload scanner is INF-05.
+**How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, defined below). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. The payment provider is now decided (D-14, hosted checkout, test mode). The upload scanner is still **assumed** (INF-05).
 
-## Trust boundaries
+**Legend (all levels):** rounded = external entity · rectangle = process · cylinder = data store · dashed zone = trust level; an arrow leaving a zone crosses that boundary · data classification in brackets: [Pub] public, [Per] personal, [Spec] special category (health), [Com] commercial confidential, [Sec] security.
+
+## Level 0: context
+
+MatchPass as one process, with every outside party and what crosses the edge.
+
+```mermaid
+---
+title: "DFD Level 0, context (v0.3, 2026-12-06). Fictional company for training purposes."
+---
+flowchart LR
+    fan([Fan])
+    staff([Club staff<br/>agent, manager])
+    mp([MatchPass staff<br/>support, platform admin, auditor])
+    partner([Partner / turnstile])
+    pay([Payment provider<br/>hosted checkout, test mode])
+    mail([Email service])
+    mp0["0 MatchPass platform"]
+
+    fan -->|"sign-up, orders, resale, uploads, chat [Per, Spec]"| mp0
+    mp0 -->|"tickets, order status, chat replies [Per]"| fan
+    staff -->|"fixtures, prices, refund decisions [Com]"| mp0
+    mp0 -->|"own-club orders, sales, evidence [Per, Com, Spec]"| staff
+    mp -->|"club onboarding, roles, partner keys [Sec]"| mp0
+    mp0 -->|"fan account status, audit log [Per, Sec]"| mp
+    partner -->|"availability and validation requests, API key [Sec]"| mp0
+    mp0 -->|"availability, valid / invalid, offline list [Com]"| partner
+    mp0 -->|"checkout session, refunds [Com]"| pay
+    pay -->|"signed payment webhooks [Com]"| mp0
+    mp0 -->|"order, transfer, resale, refund emails [Per]"| mail
+    mail -->|"emails"| fan
+
+    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
+    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
+    class fan,staff,mp,partner,pay,mail ext
+    class mp0 proc
+```
+
+## Level 1: trust boundaries
 
 1. **TB1 Internet → front doors** (fan site, admin portal, partner API): untrusted traffic; WAF, rate limits, authentication.
 2. **TB2 Front doors → back-end API**: every request re-checked for identity, role and club. The front end is never trusted to enforce rules.
@@ -13,13 +51,17 @@
 5. **TB5 Uploaded documents → scanner, chatbot, staff**: uploads are untrusted content and may contain hidden instructions.
 
 ```mermaid
+---
+title: "DFD Level 1, trust boundaries (v0.3, 2026-12-06). Fictional company for training purposes."
+---
 flowchart LR
     %% ---------- Untrusted: internet ----------
     subgraph Z0["Untrusted: internet"]
         fan([E1 Fan])
         staff([E2 Club and MatchPass staff])
         partner([E3 Partner / turnstile])
-        pay([E4 Payment provider<br/>assumed])
+        pay([E4 Payment provider<br/>D-14, test mode])
+        mail([E5 Email service])
     end
 
     %% ---------- TB1: edge ----------
@@ -83,11 +125,12 @@ flowchart LR
     p5 -->|"F21 who, what, club, result"| d4
     p5 -.->|"F22 fetch creds and keys"| d5
     p5 <-->|"F23 checkout session / signed webhook"| pay
+    p5 -->|"F24 order and refund emails"| mail
 
     classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
     classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
     classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
-    class fan,staff,partner,pay ext
+    class fan,staff,partner,pay,mail ext
     class p1,p2,p3,p4a,p4b,p5,p6,p6m,p7 proc
     class d1,d2,d2q,d3,d4,d5,d6,d7 store
     style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
@@ -124,7 +167,136 @@ flowchart LR
 | F20 | P5 → D3 | Sales and resale events, tagged with club ID | TB3 | IAM / SASL | Gap G5 |
 | F21 | P5 → D4 | Audit records | TB3 | Write-only role; nobody can update or delete | T10 |
 | F22 | P5 → D5 | Database creds, signing keys | TB3 | IAM role per service | T11 |
-| F23 | P5 ↔ E4 | Checkout session out; payment result webhook in | TB1 | Provider API key from D5; webhook signature check | Gap G1 |
+| F23 | P5 ↔ E4 | Checkout session out; payment result webhook in | TB1 | Provider API key from D5; webhook signature check | Gap G1, SR-14 |
+| F24 | P5 → E5 | Transactional emails to fans [Per] | TB1 | Sending domain with SPF, DKIM, DMARC; no ticket codes in email body | FR-40 |
+
+## Level 2: payment and ticket issue (riskiest path 1)
+
+Zooms into P5 for checkout. Risks: free tickets from forged webhooks (G1), oversells (NFR-07), cross-club records (NFR-01).
+
+```mermaid
+---
+title: "DFD Level 2, checkout and payment webhook (v0.3, 2026-12-06). Fictional company for training purposes."
+---
+flowchart LR
+    subgraph Z0["Untrusted: internet"]
+        fan([E1 Fan])
+        pay([E4 Payment provider])
+    end
+    subgraph Z2["TB2 app: back-end API"]
+        p51["5.1 Checkout<br/>limit + hold seats"]
+        p52["5.2 Create checkout session<br/>price from DB"]
+        p53["5.3 Webhook receiver<br/>verify signature, idempotency key"]
+        p54["5.4 Confirm order<br/>amount, currency, order match"]
+        p55["5.5 Issue tickets<br/>unique code per ticket"]
+        p56["5.6 Hold expiry job"]
+    end
+    subgraph Z3["TB3 data"]
+        dh[("D1a Seat holds [Com]")]
+        dord[("D1b Orders, club_id [Per, Com]")]
+        dtk[("D1c Tickets, club_id, code [Per]")]
+        devt[("D1d Processed webhook IDs [Sec]")]
+        dk[("D5 Webhook signing secret [Sec]")]
+        aud[("D4 Audit log [Sec]")]
+    end
+
+    fan -->|"L2-1 seats, fan JWT"| p51
+    p51 -->|"L2-2 hold, row lock, 10 min expiry"| dh
+    p51 --> p52
+    p52 -->|"L2-3 order pending, club_id from fixture"| dord
+    p52 -->|"L2-4 session: amount, order ref"| pay
+    pay -->|"L2-5 signed webhook [Com]"| p53
+    dk -.->|secret| p53
+    p53 -->|"L2-6 seen this event?"| devt
+    p53 --> p54
+    p54 -->|"L2-7 compare to pending order"| dord
+    p54 --> p55
+    p55 -->|"L2-8 tickets + codes"| dtk
+    p55 -->|"L2-9 release hold"| dh
+    p56 -->|"L2-10 expired holds released"| dh
+    p53 & p54 & p55 -->|"L2-11 audit"| aud
+
+    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
+    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
+    classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
+    class fan,pay ext
+    class p51,p52,p53,p54,p55,p56 proc
+    class dh,dord,dtk,devt,dk,aud store
+    style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
+    style Z2 fill:#f3f0ff,stroke:#7048e8,stroke-dasharray: 5 5
+    style Z3 fill:#f4fce3,stroke:#5c940d,stroke-dasharray: 5 5
+```
+
+| Control | Flow | Requirement |
+| --- | --- | --- |
+| Price and amount come from the database, never the request | L2-3, L2-4, L2-7 | NFR-08, SR-14 |
+| Webhook signature checked with a secret from Secrets Manager; bad signature rejected and audited | L2-5 | SR-14, D-14 |
+| Each webhook event processed once (replay safe) | L2-6 | NFR-07 |
+| Seat hold uses a row lock so two fans can't buy one seat | L2-2 | FR-12, NFR-07 |
+| club_id taken from the fixture, never from the fan's request | L2-3 | FR-07, NFR-01 |
+
+## Level 2: chatbot (riskiest path 2)
+
+Zooms into P6. Risks: prompt injection (T3), poisoned content (T4), the chatbot acting beyond the fan (D-03).
+
+```mermaid
+---
+title: "DFD Level 2, chatbot (v0.3, 2026-12-06). Fictional company for training purposes."
+---
+flowchart LR
+    subgraph Z0["Untrusted: internet"]
+        fan([E1 Fan])
+    end
+    subgraph Z2["TB2 app"]
+        p5["P5 Back-end API"]
+        tok["5.7 Token exchange<br/>fan JWT → scoped chatbot token"]
+    end
+    subgraph Z4["TB4 chatbot: model output untrusted"]
+        p61["6.1 Input guard<br/>Guardrails, size limits"]
+        p62["6.2 Orchestrator<br/>builds prompt"]
+        p63["6.3 Bedrock model<br/>eu-west-2"]
+        p64["6.4 Tool gate<br/>allow-list: list_my_orders,<br/>request_refund, handoff"]
+        p65["6.5 Fan confirmation step"]
+        p66["6.6 Output guard + redaction"]
+        kb[("D7 Policy KB [Pub]")]
+        logs[("D6 Chat logs, 30 days [Per]")]
+    end
+
+    fan -->|"C1 message + fan JWT [Per]"| p5
+    p5 --> tok
+    tok -->|"C2 message + scoped token, 15 min"| p61
+    p61 --> p62
+    kb -->|"C3 policy text"| p62
+    p62 <-->|"C4 prompt / reply + tool requests"| p63
+    p63 -->|"C5 tool request (untrusted)"| p64
+    p64 -->|"C6 refund needs a yes"| p65
+    p65 -->|"C7 fan confirms"| fan
+    p64 -->|"C8 allow-listed call, scoped token"| p5
+    p63 --> p66
+    p66 -->|"C9 reply"| fan
+    p66 -->|"C10 redacted transcript"| logs
+
+    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
+    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
+    classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
+    class fan ext
+    class p5,tok,p61,p62,p63,p64,p65,p66 proc
+    class kb,logs store
+    style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
+    style Z2 fill:#f3f0ff,stroke:#7048e8,stroke-dasharray: 5 5
+    style Z4 fill:#fff0f6,stroke:#c2255c,stroke-dasharray: 5 5
+```
+
+This Level 2 routes chat through the back-end API (closing gap G2): the chatbot never holds the fan's full JWT, only a short-lived token limited to the allow-listed actions (SR-19). Level 1 F9 changes to match once ADR-05 is accepted.
+
+| Control | Flow | Requirement |
+| --- | --- | --- |
+| Scoped token: only the allow-listed routes, 15 minutes | C2, C8 | SR-19 |
+| Tool gate rejects any tool not on the allow-list; there is no approve-refund tool | C5, C8 | FR-35, D-03 |
+| Refund request needs the fan's explicit yes | C6, C7 | FR-35 |
+| Model runs in eu-west-2 | C4 | NFR-11 |
+| Transcripts redacted, kept 30 days | C10 | FR-39, AS-06 |
+| Handoff to a human is always offered | C9 | FR-36 |
 
 ## STRIDE checklist per element
 
@@ -147,7 +319,7 @@ Use this as the session worksheet. Letters show which STRIDE categories normally
 | D5 Secrets Manager + KMS | Data store | T, I, D | T11 | |
 | D6 Chat logs | Data store | T, R, I, D | none yet | Personal data; short retention (KAN-42) |
 | D7 Policy KB | Data store | T, I | T4 | Poisoned policy content would steer the model |
-| All flows F1 to F23 | Data flow | T, I, D | | TLS everywhere; flows crossing TB1 also need rate limits |
+| All flows F1 to F24 | Data flow | T, I, D | | TLS everywhere; flows crossing TB1 also need rate limits |
 
 ## Gaps to raise in the STRIDE session
 
