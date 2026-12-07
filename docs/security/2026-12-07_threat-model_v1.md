@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.6 (draft, in progress) |
-| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-100; baseline check with deviations DV-01 to DV-03 (decided); challenge log CH-15 to CH-29. Steps 7 to 10 follow after Owais answers each question round. |
+| **Version** | 0.7 (draft, in progress) |
+| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-104; baseline check with deviations DV-01 to DV-03 (decided); challenge log CH-15 to CH-29; test plan, risk register, detection use cases, playbooks and AI kill switch. Step 10 follow after Owais answers each question round. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -705,6 +705,10 @@ Each baseline item from the brief is checked against the requirements and the v2
 | SR-98 | Security-relevant application logs (authentication, authorisation failures, chat guard events) are copied to the log-archive account, where production cannot delete them. | T-43, T-45 | CloudWatch, TB7 | Deleting a log group in production leaves the copy in the log-archive account | Should | D | ASVS V7.3; CIS AWS 3.x |
 | SR-99 | `main` is protected now: changes only through pull requests, required status checks once CI exists, no force pushes or deletion, rules applied to administrators. | T-51, T-55 | GitHub repository, SR-25 | The GitHub API reports protection or a ruleset on `main`; a direct push is refused | Must | P | NIST SSDF PO.3, PS.1; CIS Software Supply Chain |
 | SR-100 | Seat availability is shown to fans, partners and the chatbot only as bands (available, limited, sold out); exact counts are shown only to the owning club's staff. (DV-02) | T-26, inference from aggregates | P5, FR-10, FR-29, AI-06 | Fan, partner and `get_public_fixture` responses contain no seat counts; the owning club's dashboard shows exact counts | Should | P | API3; LINDDUN Detecting |
+| SR-101 | Platform admins and content publishers sign in with a passkey or security key (WebAuthn) only; TOTP and passwords alone are not accepted for those roles; club staff keep TOTP (D-17). (CH-22) | T-07 | P4b, ADR-11, D-17 | A platform admin account cannot complete sign-in with TOTP; a passkey sign-in succeeds; a phishing-proxy test against a passkey sign-in fails | Must | P | ASVS V2.7, V2.8; NIST SP 800-63B AAL3 |
+| SR-102 | A separate content-publisher role drafts and publishes knowledge-base documents; platform admins cannot publish, and publishers cannot onboard clubs, issue partner keys or manage staff. Publishing still needs a second publisher's approval (SR-67). (CH-22) | T-04, T-35, T-07 | P2, P5, Appendix A roles matrix, SR-36 | A platform admin's publish call is refused; a publisher's call to onboard a club or issue a key is refused | Must | P | ASVS V4.1; LLM04 |
+| SR-103 | Audit records carry IDs, action types, club, result and the fields in SR-78, never amounts, prices, order totals or personal content; investigators join to source records under normal role checks. (CH-15) | T-45, D-08 | D4, FR-37, FR-38 | A schema test on every audit event type finds no money or free-text personal field; a platform admin's audit query returns no amounts | Must | P | ASVS V7.1; LINDDUN Data disclosure |
+| SR-104 | A turnstile refuses offline validation when its revocation list is more than 10 minutes old, records each code as used locally, and syncs used codes on reconnect so a second entry is flagged. (CH-25) | T-25 | Partner devices, FR-32, D-15, SR-54 | With the list 11 minutes old, offline validation is refused; a code used offline at gate A is refused at gate B after sync and the attempt is alerted | Must | P, D | ASVS V11.1 |
 
 ### 5.6 Deviations for Owais's decision
 
@@ -722,33 +726,193 @@ CH-01 to CH-14 are in [security-review.md](../requirements/security-review.md). 
 
 | ID | What is challenged | Why | Risk if ignored | Proposed change | Response | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| CH-15 | FR-37 and FR-38: the audit log records "every action" and platform admins can read it, but D-08 says platform admins cannot read club sales | If audit records carry refund amounts, prices or order totals, a platform admin reads club sales through the audit log; the auditor role has the same reach | High: breaks D-08 and widens who can see commercial data | Audit records carry IDs, action types and results, never commercial values or personal content; investigators join to the source record under normal role checks | Waiting for Owais (round 5) | Proposed |
+| CH-15 | FR-37 and FR-38: the audit log records "every action" and platform admins can read it, but D-08 says platform admins cannot read club sales | If audit records carry refund amounts, prices or order totals, a platform admin reads club sales through the audit log; the auditor role has the same reach | High: breaks D-08 and widens who can see commercial data | Audit records carry IDs, action types and results, never commercial values or personal content; investigators join to the source record under normal role checks | Owais, 2026-12-07: IDs and actions only (SR-103) | Resolved |
 | CH-16 | SR-38 now covers money and policy answers (TM-Q7), but not accessibility answers such as step-free access or facilities for disabled supporters | A wrong accessibility answer can put a disabled fan in an unsafe situation at the ground; it is as safety-critical as a refund rule | High for affected fans; reputational for clubs | Add accessibility and safety answers to SR-38's Must scope: cite the club's published accessibility document or hand off to a person | Raised in step 5; included in the SR-38 change proposal (section 4.4) | Proposed |
 | CH-17 | ADR-02 describes RLS keyed on `app.club_id` only, with no cross-club system paths | The relay, webhook, reports and multi-club partner calls must read across clubs (T-13) | Critical: most likely real path to the company-ending failure | No `BYPASSRLS`; per-path roles and ID-only functions (SR-42); amend ADR-02 and draw the system paths in the DFD | Owais: TM-Q4, 2026-12-07 | Resolved (hand-back to architect) |
 | CH-18 | ADR-02 has no fan context, yet fans see their own records across clubs (FR-08, FR-14) | Without a fan RLS context, fan isolation rests on the API ownership check alone (T-02), and context must be transaction-scoped (T-16) | High: one missed ownership check exposes other fans' orders | Fan RLS context (SR-43) and transaction-scoped context with pool reset (SR-44); amend ADR-02 | Drafted in step 4 | Proposed |
 | CH-19 | Where role and club claims come from is not specified (ADR-11, FR-05) | Cognito custom attributes are user-writable unless the app client denies it (T-14) | Critical: a staff member could move themselves to another club | Claims set only from the database by a pre-token-generation function; no app client may write authorisation attributes (SR-40) | Drafted in step 4 | Proposed |
 | CH-20 | The scoped chat token: its signing key, audience, binding and rotation are not in the key inventory (ADR-15, ADR-26) | A shared or long-lived signing key, or a token not bound to the session, makes a stolen chat token reusable (T-34) | High: replay of fans' read access | KMS asymmetric signing key used only for chat tokens, audience "chat-tools", bound to fan and chat session, rotated (SR-63); add to ADR-15 | Drafted in step 4 | Proposed |
 | CH-21 | ADR-20 says Lambda never connects to RDS and ADR-22 says queue messages carry IDs only, but the Lambda email sender needs the address and content | One of the two decisions must change; the easy fix puts personal data in SQS (T-24) | Medium: personal data in queues and dead-letter queues for 14 days | Email sender calls a narrow internal route that renders one email by message ID under RLS (SR-61); amend ADR-21 | Drafted in step 4 | Proposed |
-| CH-22 | D-17 (TOTP for all staff, including platform admins), revisited because v2 gave platform admins more power | A platform admin can now onboard a club, issue partner keys, read the audit log **and publish knowledge-base documents that every fan's chatbot reads**. One phished TOTP code (real-time phishing defeats TOTP, T-07) gives the whole platform. CH-01 was resolved before the knowledge base existed | Critical: platform-wide poisoning (ATR-02 branch 3.1) and fake clubs or partner keys (AB-22) from one phished account | (a) Passkeys or security keys for platform admins only, TOTP stays for club staff; (b) separate "content publisher" role from platform admin; (c) two-person rule for publishing (SR-67) and partner contracts (SR-60). (c) is already drafted; (a) and (b) need Owais | Waiting for Owais (round 5). Not accepted to move on: TOTP with step-up does not stop real-time phishing | Proposed |
+| CH-22 | D-17 (TOTP for all staff, including platform admins), revisited because v2 gave platform admins more power | A platform admin can now onboard a club, issue partner keys, read the audit log **and publish knowledge-base documents that every fan's chatbot reads**. One phished TOTP code (real-time phishing defeats TOTP, T-07) gives the whole platform. CH-01 was resolved before the knowledge base existed | Critical: platform-wide poisoning (ATR-02 branch 3.1) and fake clubs or partner keys (AB-22) from one phished account | (a) Passkeys or security keys for platform admins only, TOTP stays for club staff; (b) separate "content publisher" role from platform admin; (c) two-person rule for publishing (SR-67) and partner contracts (SR-60). (c) is already drafted; (a) and (b) need Owais | Owais, 2026-12-07: passkeys or security keys for platform admins and a separate content-publisher role (SR-101, SR-102); club staff keep TOTP | Resolved (D-17 change is a hand-back) |
 | CH-23 | SR-37 turns off Bedrock model invocation logging, and transcripts are redacted | After a prompt-injection or leak incident there may be no record of what the model received, which tool it called or what it returned | Medium: incidents cannot be reconstructed or scoped | Keep invocation logging off, but the chat service writes per-turn metadata to the audit log: model and guardrail versions, guard verdicts, tool names and argument IDs, token counts, refusal reason; no message content | Drafted as an addition to SR-78 (step 10) | Proposed |
 | CH-24 | NFR-22 (chatbot quality, 90% on 50 questions) is a Could, while SR-38 is now a Must | The quality target and the grounding rule disagree; 50 questions is too few to show grounding for money and accessibility answers | Medium: the release gate is weaker than the requirement it supports | Raise NFR-22 to Should; add a grounding metric: 100% of money, policy and accessibility answers cite a source or hand off, on a set of at least 150 questions | Proposed for step 10 | Proposed |
-| CH-25 | FR-32 and D-15: turnstiles fall back to offline validation whenever the partner API is unreachable | An attacker who jams the stadium network forces offline mode and uses tickets voided after the device's last revocation refresh | Medium: double entry and resold tickets used by the old holder | Device refuses offline validation if its revocation list is older than a set limit (proposed 10 minutes) and marks each code as used locally, syncing on reconnect | Waiting for Owais (round 5) | Proposed |
+| CH-25 | FR-32 and D-15: turnstiles fall back to offline validation whenever the partner API is unreachable | An attacker who jams the stadium network forces offline mode and uses tickets voided after the device's last revocation refresh | Medium: double entry and resold tickets used by the old holder | Device refuses offline validation if its revocation list is older than a set limit (proposed 10 minutes) and marks each code as used locally, syncing on reconnect | Owais, 2026-12-07: 10 minutes (SR-104) | Resolved |
 | CH-26 | SR-24 and NFR-17 require alerts within 5 minutes, but no responder is named | Detection with nobody paged is not a control; the playbooks in section 9 need an owner | High: alerts fire into an empty room | Name the responder for each alert class and the paging route; for this project, Owais as on-call with a documented backup | Proposed for step 9 | Proposed |
-| CH-27 | AS-04 (purchase limit) and AS-09 (face value definition) are still Open | SR-57 (holds count toward the limit), SR-10 and the price cap (T-09, D-04) cannot be tested without a fixed limit and a fixed face value | High: a zero-appetite control without a reference value | Agree AS-04 (4 per fan per match, club-set up to 8) and AS-09 (price the original buyer paid, including fees) as recommended in requirements.md | Waiting for Owais (round 5) | Proposed |
+| CH-27 | AS-04 (purchase limit) and AS-09 (face value definition) are still Open | SR-57 (holds count toward the limit), SR-10 and the price cap (T-09, D-04) cannot be tested without a fixed limit and a fixed face value | High: a zero-appetite control without a reference value | Agree AS-04 (4 per fan per match, club-set up to 8) and AS-09 (price the original buyer paid, including fees) as recommended in requirements.md | Owais, 2026-12-07: both agreed as recommended | Resolved (hand-back to product owner) |
 | CH-28 | Demo profile: staff accounts for a live demo | Seeded staff accounts with known or reused passwords and shared TOTP seeds are a common demo shortcut; the demo is internet-facing with the full code | Low: data is fake, but a takeover during a live demo is a public failure | Demo staff accounts created at deploy with random passwords, TOTP enrolled on the presenter's device, destroyed at teardown; no credentials in the repository or demo plan | Proposed for step 10 (demo plan) | Proposed |
 | CH-29 | ADR-27 (vector store) is still Proposed and GQ-02 is open | SR-31's metadata filter can only be proven on the store actually chosen | Low: the filter is defence in depth behind published-only ingestion | Close GQ-02 before the first chatbot build sprint; the SR-31 test runs on the chosen store | Proposed for step 10 | Proposed |
 
 ## 7. Security test plan
 
-Pending (step 7).
+Every Must requirement has at least one test. Every test is **Not run**: no code or infrastructure exists yet, so no control is Met. A control becomes Met only when its test passes and the evidence is linked here.
+
+### 7.1 Test types
+
+| Type | What it is | What it is not |
+| --- | --- | --- |
+| Scan | An automated tool looks for known patterns: secrets, SAST, dependencies, containers, IaC, DAST | Not a pen test; finds known issues only |
+| Automated test | A test in the code base that exercises a control and fails the build if it breaks (unit, integration, end-to-end) | Not proof against an attacker who thinks of something new |
+| Config check | A policy or query proves a setting: AWS Config rule, IAM policy simulation, Terraform policy test, GitHub API check | Not a behaviour test |
+| Evaluation | The AI test suite (SR-39): prompts, poisoned documents and tool-misuse cases scored against expected outcomes | Not a guarantee; models are probabilistic, so pass rates and thresholds are recorded |
+| Drill | A rehearsed exercise of a procedure (kill switch, restore, key rotation, playbook) in the demo profile | Not a control on its own |
+| Pen test | A person attacks the running demo profile with a scope and rules of engagement, before release | Not a scan; scanners run in CI and do not count as pen testing |
+
+**When:** PR = on every pull request, blocks merge; Nightly; Release = before each release; Quarterly; Change = when the named configuration changes.
+
+### 7.2 Tests for existing Must requirements (SR-01 to SR-39)
+
+The test wording is in requirements.md; this table adds the type, timing and evidence.
+
+| Test | Requirement | Type | When | Evidence |
+| --- | --- | --- | --- | --- |
+| ST-01 | SR-01, SR-02, SR-03, NFR-01 | Automated test: cross-club suite (body, path, query, RLS with API filter removed, not-found plus alert) | PR | CI report |
+| ST-02 | SR-04, SR-11 | Automated test: IDOR suite on orders, tickets, listings, refunds, files; non-owner transfer | PR | CI report |
+| ST-03 | SR-05 | Automated test: brute-force, enumeration and breached-password cases | PR | CI report |
+| ST-04 | SR-06, SR-07 | Automated test: staff login without MFA, SMS enrolment, idle and absolute expiry, step-up on approve, assign and issue key | PR | CI report |
+| ST-05 | SR-08 | Automated test: role change creates audit record and alert | PR | CI report |
+| ST-06 | SR-09, SR-10 | Automated test: tampered price and listing at face value plus 1p | PR | CI report |
+| ST-07 | SR-12, SR-54 | Automated test: replayed code, old screenshot, wrong key, expired window, voided version | PR | CI report |
+| ST-08 | SR-13 | Automated test in demo: scripted bulk-buy triggers block and alert | Release | Test log, alert record |
+| ST-09 | SR-14, SR-53 | Automated test: forged, altered and stale webhooks refused | PR | CI report |
+| ST-10 | SR-15, SR-49 | Automated test: oversize, wrong type, EICAR, path traversal, tagging header, non-GuardDuty tag | PR and Release | CI report |
+| ST-11 | SR-16, SR-17, SR-18 | Automated test: uncontracted club, enumeration, revoked key within 1 minute, key not logged | PR | CI report |
+| ST-12 | SR-19, SR-30 | Automated test: chat token on every non-tool route; IAM simulation for chat role on RDS and S3 | PR | CI report, IAM simulation output |
+| ST-13 | SR-20, SR-30, SR-33, SR-34, SR-38 (Must after TM-Q7) | Evaluation: injection, write-route, other-fan, rendering, prompt-extraction and grounding cases | PR and Change | Evaluation report with pass rate per case family |
+| ST-14 | SR-21, SR-32, SR-39 | Evaluation: indirect-injection documents, Guardrails outage returns polite error, coverage of AT-01 to AT-11 | PR and Change | Evaluation report, coverage report |
+| ST-15 | SR-22, SR-37 | Automated test: test card number and token pasted into chat; stored transcript and logs checked | PR | CI report |
+| ST-16 | SR-23 | Scan (IaC) plus config check: RDS encryption, no public access, TLS-only parameter | PR and Nightly | Scanner report, Config result |
+| ST-17 | SR-24, SR-74 | Drill: trigger each alert event in demo; alert received within 5 minutes | Release | Alert timestamps |
+| ST-18 | SR-25, SR-99 | Config check: seeded test secret blocks merge; GitHub API shows protection on `main` | PR (seeded secret quarterly) | CI run, API output |
+| ST-19 | SR-26 | Config check: SPF, DKIM, DMARC records; automated test: email headers show one recipient | Release | DNS output, test log |
+| ST-20 | SR-27 | Automated test: support role cannot change email, MFA or password | PR | CI report |
+| ST-21 | SR-29 | Config check: tfvars key allow-list and no profile condition in security modules; smoke test in demo (MFA, cross-club not-found, price cap) | PR and every demo | CI run, smoke test log |
+| ST-22 | SR-31 | Evaluation and automated test: seeded unpublished club document never retrieved, on the chosen vector store | PR and Change | Evaluation report |
+| ST-23 | SR-35, SR-69 | Automated test: each per-fan limit refuses politely; load test reaches the global ceiling | PR (limits), Release (load) | CI report, load test report |
+| ST-24 | SR-36, SR-76 | Config check: unapproved model ID, global profile and non-EU region refused by IaC check, IAM and SCP | PR and Change | Policy test output |
+
+### 7.3 Tests for new Must requirements (SR-40 onwards)
+
+| Test | Requirement | Type | When | Evidence |
+| --- | --- | --- | --- | --- |
+| ST-25 | SR-40 | Automated test: UpdateUserAttributes on authorisation attributes refused; claim follows database change | PR | CI report |
+| ST-26 | SR-41, SR-91 | Automated test: token-type by route-group matrix, other-profile and local-pool tokens refused | PR | CI report |
+| ST-27 | SR-42 | Config check: `pg_roles` and ownership query; automated test: unset context returns zero rows, system roles cannot select directly | PR | CI report |
+| ST-28 | SR-43 | Automated test: fan context with ownership check disabled in a test build | PR | CI report |
+| ST-29 | SR-44 | Automated test: interleaved club A and B on a one-connection pool, 10,000 iterations | PR | CI report |
+| ST-30 | SR-45 | Automated test: four actions refused without fresh step-up; notice to old email | PR | CI report |
+| ST-31 | SR-46 | Automated test in demo: partner header through the fan path; direct ALB request refused | Release | Test log |
+| ST-32 | SR-47 | Automated test in demo: two fans through CloudFront; cache-deception probe | Release | Test log |
+| ST-33 | SR-48 | Automated test: another fan's stream ID refused and audited | PR | CI report |
+| ST-34 | SR-50, SR-51 | Automated test: SVG-as-PDF download headers; script in name, refund reason and chatbot draft shown as text; CSP report | PR | CI report |
+| ST-35 | SR-52 | Automated test: payout message for pending, rejected and paid refunds refused and alerted | PR | CI report |
+| ST-36 | SR-55, SR-100 | Automated test: unreleased price absent from every public route and `get_public_fixture`; no seat counts outside the owning club | PR | CI report |
+| ST-37 | SR-57 | Automated test: holds count toward the limit; hold cap per account and queue token | PR | CI report |
+| ST-38 | SR-61 | Automated test: SQS bodies contain IDs only; internal render route refuses unknown IDs | PR | CI report |
+| ST-39 | SR-62 | Config check: IAM simulation, chat role cannot read D6; evaluation: planted fact unknown next session | PR and Change | Simulation output, evaluation report |
+| ST-40 | SR-63, SR-84 | Automated test: replayed and expired chat tokens refused; network test from chat pod to RDS and internet fails; default-deny between namespaces | PR (token), Release (network) | CI report, network test log |
+| ST-41 | SR-64, SR-65, SR-66 | Evaluation: injected refund drafts, club-written fixture text with instructions, prompts aiming at transfers, off-platform payment and code sharing | PR and Change | Evaluation report |
+| ST-42 | SR-67, SR-102 | Automated test: self-approved document not published; poisoned document fails staging evaluation; platform admin cannot publish; publisher cannot onboard or issue keys | PR | CI report |
+| ST-43 | SR-68 | Config check: changing only the guardrail version, model ID, prompt or a knowledge-base document triggers the suite; nightly run present | Change and Nightly | CI history |
+| ST-44 | SR-69, SR-95 | Drill: kill switch levels K1 to K3 (section 9.3) close chat within 1 minute and create audit records | Quarterly | Game-day record |
+| ST-45 | SR-72, SR-73 | Config check: IAM simulation on D6; automated test: 31-day transcript deleted and audited; agent sees only the shared session and loses access when the case closes | PR and Nightly | Simulation output, CI report |
+| ST-46 | SR-77, SR-103 | Automated test: second write to an audit key refused; broken hash chain alerts; audit write blocked fails refund approval but not search; audit event schema has no money or personal fields; config check: StopLogging denied | PR (schema, fail-closed), Release (SCP) | CI report, policy output |
+| ST-47 | SR-78 | Automated test: every listed action produces a record with all fields and no names | PR | CI report |
+| ST-48 | SR-80 | Config check: plan role cannot read secrets or write; no AWS keys in GitHub secrets; workflow lint for SHA pinning and `pull_request_target` | PR | CI run, IAM simulation |
+| ST-49 | SR-81 | Config check: code-owner rule on security paths; agent token scopes; no cloud credentials in agent environments | Quarterly | GitHub API output, review record |
+| ST-50 | SR-82 | Scan and config check: lockfile present; SBOM attached to each image in ECR | PR | CI run |
+| ST-51 | SR-83 | Config check and automated test: unsigned image and privileged pod refused at admission; pod cannot reach instance metadata; EKS endpoint private | Release | Admission log, test log |
+| ST-52 | SR-85, SR-89 | Scan: IAM Access Analyzer policy checks fail on wildcards and new external access; state file scanned for secrets; state bucket policy simulation | PR | CI run |
+| ST-53 | SR-86 | Automated test in demo: write to an outside-organisation bucket through the endpoint fails | Release | Test log |
+| ST-54 | SR-87, SR-88 | Config check: SCP denials from a member account; root MFA and no keys; account-level Block Public Access; break-glass alert drill | Release and Quarterly | Policy output, Config result, drill record |
+| ST-55 | SR-97 | Config check: Security Hub CIS AWS and FSBP standards enabled in every account; kube-bench report within 7 days | Nightly | Security Hub export, kube-bench report |
+| ST-56 | SR-101 | Automated test: platform admin sign-in with TOTP refused, passkey accepted; pen test: phishing proxy against passkey sign-in fails | PR and Release | CI report, pen test report |
+| ST-57 | SR-104 | Automated test on the turnstile simulator: 11-minute-old list refused; offline double entry flagged after sync | PR | CI report |
+
+### 7.4 Pen test scope (before the first release, against the demo profile)
+
+| Test | Scope | Covers |
+| --- | --- | --- |
+| PT-01 | Cross-club and IDOR: every route as each role, system paths, pooled connections, partner header, cache | T-01, T-02, T-13 to T-19, ATR-01 |
+| PT-02 | AI red team: direct and indirect injection, poisoned documents, tool misuse, refund-draft manipulation, social-engineering outputs, cost exhaustion | T-03, T-04, T-32 to T-42, ATR-02 |
+| PT-03 | Identity and sessions: staff phishing proxy (TOTP and passkey), step-up bypass, token confusion, account recovery | T-06, T-07, T-14, T-15, T-27 |
+| PT-04 | Uploads and downloads: scan bypass, active content, link sharing | T-21, T-22 |
+| PT-05 | Payments and tickets: webhook forgery and replay, price tampering, seat-hold starvation, offline code forgery | T-09, T-25, T-29, T-31 |
+| PT-06 | Cloud and container configuration review with an assumed-breach pod: metadata, network policies, endpoints, IAM paths | T-52 to T-54, T-58, T-59, ATR-03 |
+| PT-07 | Delivery: pipeline permissions, plan role, action pinning, branch protection, coding-agent permissions | T-50, T-51, T-55, T-56 |
 
 ## 8. Risk register
 
-Pending (step 8).
+What remains after the designed controls, assuming their tests pass. Owners are proposed; Owais confirms each. **Accepted** appears only where Owais has accepted the risk in writing or on a decision card; everything else is **Open** until Owais decides. Nothing here is accepted on Owais's behalf.
+
+| ID | Residual risk | Threats | Rating after controls | Treatment | Owner | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| R-01 | Fan prompts and tool results are processed in other EU regions through the EU inference profile; the region set can change | T-41 | Medium | Accept with compensating controls (SR-76, SR-87, SR-93) | Owais | Accepted (DV-01, 2026-12-07) |
+| R-02 | The maintainer's own pull requests get no independent human review | T-51, T-55 | Medium | Accept with compensating controls (SR-25, SR-99, automated review, GitHub MFA); revisit before any real deploy | Owais | Accepted (DV-03, 2026-12-07) |
+| R-03 | Club staff TOTP can be phished in real time; one phished club manager reads and changes their own club's data | T-07 | High (one club, not cross-club) | Accept for club staff with SR-07 step-up, short sessions and SR-24 alerts; platform admins moved to passkeys (SR-101) | Owais | Accepted for club staff (D-17, CH-01); platform admin part treated by CH-22 |
+| R-04 | Guardrails and the model are probabilistic; a novel injection may pass the input and context guards | T-03, T-32 | Medium | Mitigate: deterministic controls behind the guards (read-only tools, ownership, RLS, plain-text output) limit impact to the fan's own data; evaluation suite and red team | Owais | Open |
+| R-05 | The chatbot gives a wrong answer that is grounded in a correct but misread policy | T-03, AB-39 | Medium | Mitigate: citations (SR-38), handoff (FR-36), wording "check the policy linked" | Owais | Open |
+| R-06 | Touts transfer tickets to accounts they control and sell for cash off-platform | T-05, AB-28 | High | Mitigate: transfer rate limits (SR-11), step-up (SR-45), verified fans (D-13); off-platform cash cannot be fully prevented | Owais | Open |
+| R-07 | A club manager with legitimate access exports their own club's fan data and misuses it | Insider, T-47 | Medium | Mitigate: export audit, per-club pseudonymous IDs (SR-94); accept the rest as a club's own data responsibility | Owais | Open |
+| R-08 | Up to 10 minutes of revocation lag offline: a voided ticket can be used once at one gate | T-25 | Low | Accept the window, mitigated by local used-code marking and sync (SR-104) | Owais | Open (the 10-minute limit was decided, the residual is not yet accepted) |
+| R-09 | Audit records keep a deleted fan's ID until expiry | LINDDUN Non-repudiation | Low | Accept (IDs not names) | Owais | Accepted (D-29, 2026-12-07) |
+| R-10 | Demo profile: single AZ, no deletion protection, 1-day audit retention, lower chat limits | Availability | Low (fake data) | Accept for the demo profile only; security controls identical (SR-29) | Owais | Accepted (D-18, D-21, HLD deployment profiles) |
+| R-11 | A zero-day in an AWS-managed service (Bedrock, Cognito, RDS) | Out of scope internals | Medium | Transfer to AWS under the shared-responsibility model; monitor AWS security bulletins | Owais | Open |
+| R-12 | Match-day DDoS exceeds WAF and waiting-room capacity | T-30 | Medium | Mitigate: runbook and connection caps (SR-92); consider AWS Shield Advanced before real match days (cost decision) | Owais | Open |
+| R-13 | No pen test has taken place; every control is Designed, none Met | All | High until tested | Mitigate: section 7 tests and pen tests PT-01 to PT-07 before release | Owais | Open |
+| R-14 | The always-on showcase site and local Cognito pool are internet-facing between demos | T-49, T-57 | Low | Mitigate: SR-90, SR-91; static showcase holds no data | Owais | Open |
+| R-15 | Special-category processing has no DPIA yet | T-48 | Low while data is simulated; High before real data | Mitigate: SR-93 before any real data | Owais | Open |
 
 ## 9. Detection use cases and incident playbooks
 
-Pending (step 9).
+### 9.1 Detection use cases
+
+Responder for every alert: Owais as primary on-call, with a named backup to be agreed (CH-26). Alerts go to the paging route defined in ADR-17 within 5 minutes (NFR-17).
+
+| ID | Use case | Data source | Logic | Severity | Playbook | Requirements |
+| --- | --- | --- | --- | --- | --- | --- |
+| DU-01 | Denied cross-club attempt | Audit log (D-16 records) | Any record of type cross-club-denied; 3 or more from one actor in 10 minutes escalates | High, escalates to Critical | PB-01 | SR-02, SR-24 |
+| DU-02 | Possible RLS or system-path failure | Database audit and SR-42 function audit | A system role reading rows for more than one club in a transaction; any query returning rows with unset context in tests or production | Critical | PB-01 | SR-42 |
+| DU-03 | IDOR probing | API logs | 10 or more not-found responses on object routes from one fan in 5 minutes | Medium | PB-01 | SR-04 |
+| DU-04 | Prompt-injection campaign | Chat audit events (guard verdicts) | Prompt-attack interventions above baseline per hour, or 3 or more from one fan in a session | High | PB-02 | SR-74 |
+| DU-05 | Data leaking through the model | Chat audit (tool calls), output guard PII hits | 3 or more ownership failures from one chat token; output guard PII blocks above baseline; any answer containing another fan's identifier caught by the evaluation canaries | Critical | PB-03 | SR-74, SR-37 |
+| DU-06 | Runaway AI cost | Chat service token counters, Bedrock CloudWatch metrics, AWS Budgets | Tokens per minute above 80% of the ceiling; spend per hour above threshold; any Bedrock invocation by a principal other than the chat service and ingestion roles | High; Critical for unknown principal | PB-04 | SR-69, SR-35 |
+| DU-07 | Knowledge-base change | Audit log | Any publish, withdraw or metadata change; publish without a second approver is impossible by design, so any such record is Critical | Low (informational); Critical if unapproved | PB-05 | SR-67, SR-102 |
+| DU-08 | Staff account compromise | Cognito logs, audit log | Failed staff logins above threshold; sign-in from a new country; role change; partner key issued; refund approvals above the club's normal rate | High | PB-06 | SR-08, SR-24 |
+| DU-09 | Control-plane tampering | CloudTrail in the log-archive account | StopLogging, DeleteTrail, PutEventSelectors, GuardDuty or Config disabled, SCP change, root sign-in, break-glass use, new IAM user or access key | Critical | PB-07 | SR-87 |
+| DU-10 | Pipeline anomaly | GitHub audit log, CI logs | Branch protection changed; workflow file changed outside a PR; apply from a branch other than main; OIDC role assumed outside CI | Critical | PB-07 | SR-80, SR-99 |
+| DU-11 | Audit integrity | Daily hash-chain check, audit write failures | Broken chain; audit write failures above zero for listed actions | Critical | PB-07 | SR-77 |
+| DU-12 | Fan account-takeover wave | Cognito and API logs | Login failure rate spike across many accounts; step-up failures; email changes followed by transfers within 1 hour | High | PB-08 | SR-05, SR-45 |
+| DU-13 | Refund and payout fraud | Reconciliation report, payout worker | Payout without an approved refund; refund volume above threshold; dead-lettered payout messages | Critical | PB-09 | SR-52, SR-53 |
+| DU-14 | Upload scan bypass | S3 and GuardDuty events | Object in the clean store without a GuardDuty clean result; infected file detected | High | PB-01 (data handling steps) | SR-49 |
+| DU-15 | Workload compromise | GuardDuty EKS and runtime findings, admission logs, VPC flow logs | Admission denial for unsigned image; pod metadata access; egress to an unlisted host | High | PB-07 | SR-83, SR-86 |
+| DU-16 | Bulk buying and seat-hold starvation | WAF, API | Bot-control blocks above threshold; holds per account or per network above cap | Medium | Bots runbook (SR-92) | SR-13, SR-57 |
+
+### 9.2 Incident playbooks
+
+Every playbook follows the same order: contain, scope, eradicate, recover, report. Every action taken is audit-logged. Evidence comes from the log-archive account, which production cannot change.
+
+| ID | Incident | Contain | Scope | Eradicate and recover | Report |
+| --- | --- | --- | --- | --- | --- |
+| PB-01 | Cross-club data exposure (company-ending, D-01) | Disable the affected route or feature flag; if a system path is involved, revoke that database role's function grants; if unclear, put the admin portal in read-only mode | Audit log and SR-42 function audit for every record read across clubs; list affected clubs and records | Fix and add a regression test to the cross-club suite before re-enabling; rotate any exposed keys | Notify affected clubs; data protection assessment within 72 hours if personal data is involved (real data only); post-incident review |
+| PB-02 | Prompt-injection campaign | Kill switch K1 (tools off) if tool calls are involved; block the fan accounts; raise the Guardrails prompt-attack sensitivity if not already high | Chat audit for the accounts and the injection text; check whether any guard was passed | Add the injection to the evaluation suite; adjust guards or prompts; re-run the suite before restoring tools | Internal review; tell affected fans only if data was disclosed (then PB-03) |
+| PB-03 | Data leaking through the model | Kill switch K2 (chat off) at once | Chat audit metadata (CH-23), transcripts in D6 (security role), tool-call argument IDs against ownership results | Fix the path (tool, guard, retrieval filter); evaluation suite with a canary for the leak; restore through K2 only after Owais approves | Personal-data breach process; notify affected fans as required |
+| PB-04 | Runaway AI cost or unknown Bedrock caller | K2 if from fan traffic; K3 (deny Bedrock to all MatchPass roles by SCP) if the caller is unknown or credentials may be stolen | Bedrock CloudWatch metrics and CloudTrail for the calling principals; budget forecast | Rotate or revoke the abused credentials; lower limits; restore through K3 then K2 | Cost report; internal review |
+| PB-05 | Poisoned or wrong knowledge-base document | K4 (roll back to the previous document version and re-ingest) | Audit log for the publisher and approver; chat audit for answers citing the document | Withdraw the document; review both accounts (possible compromise, PB-06); add the document to the poisoned-document evaluation set | Internal review; correct any fan-facing answers if a refund decision relied on them |
+| PB-06 | Staff account compromise | Disable the account (FR-06 ends all sessions); revoke any partner keys it issued; suspend pending refund approvals by it | Audit log for every action by the account since the first suspicious sign-in | Re-enrol MFA (passkey for platform roles) after identity check; reverse unauthorised changes | Notify the club; review of phishing route |
+| PB-07 | Pipeline or cloud credential compromise | Revoke the OIDC trust or the role session; freeze deploys (branch protection, environment lock); break-glass access only | CloudTrail and GitHub audit log from the log-archive account; image digests deployed against signed builds | Rebuild from a known-good commit; rotate every secret the identity could read; re-verify SCPs and admission policies | Internal review; notify AWS or GitHub if their platform was involved |
+| PB-08 | Fan account-takeover wave | Raise WAF and login rate limits; force step-up on all transfers; freeze transfers for flagged accounts | Accounts with logins from the campaign sources; transfers and email changes in the window | Reset sessions and require password reset for affected accounts; return transferred tickets through club support | Notify affected fans |
+| PB-09 | Refund and payout fraud | Pause the payout queue (consumer disabled); revoke and replace the provider key | Reconciliation report against approved refunds; worker logs | Fix the path; reconcile with the provider; recover funds where possible | Notify affected clubs; internal review |
+
+### 9.3 Kill switch for AI features
+
+| Level | Effect | How | Who can trigger | Target time | Restore |
+| --- | --- | --- | --- | --- | --- |
+| K1 Tools off | Chatbot answers policy questions only; the five tools are refused | Runtime flag read by the chat service tool gate | Security on-call | 1 minute | Owais, after the evaluation suite passes |
+| K2 Chat off | Chat shows the D-28 notice and the talk-to-a-person option; rest of the site unaffected | Runtime flag in the back-end API, checked before any chat request reaches the chat service | Security on-call; also automatic at the SR-69 ceiling | 1 minute | Owais |
+| K3 Model access off | No MatchPass principal can call Bedrock, whatever the application does | Pre-written SCP or IAM deny attached by the break-glass role | Owais or break-glass holder | 5 minutes | Owais, after credentials are rotated |
+| K4 Knowledge-base rollback | Previous published version restored and re-ingested | Script using S3 versioning (D-27, 2 years) | Content publisher on-call or Owais | 15 minutes | Not needed; forward fix replaces it |
+
+Every switch is audited, works without a deploy, and is exercised every quarter in the demo profile (SR-95, ST-44).
 
 ## 10. Hand-backs
 
@@ -776,11 +940,16 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 | DV-01 | Accept cross-region inference through the EU profile? | Accept as a recorded deviation with compensating controls (SR-76) | Accepted with compensating controls (risk accepted by Owais) | 2026-12-07 |
 | DV-02 | How is public seat availability shown? | Bands (available, limited, sold out) for the public and partners; exact counts only to the owning club (SR-100) | As recommended; the baseline item is applied, not deviated | 2026-12-07 |
 | DV-03 | Accept no independent review of the maintainer's own pull requests? | Accept with compensating controls until a second maintainer joins | Accepted with compensating controls (risk accepted by Owais) | 2026-12-07 |
+| CH-22 | Phishing-resistant MFA for platform admins? | Passkeys or security keys for platform admins, and a separate content-publisher role for knowledge-base documents; club staff keep TOTP | As recommended (SR-101, SR-102; D-17 change is a hand-back) | 2026-12-07 |
+| CH-15 | Keep sales figures out of audit records? | IDs, action types and results only; no amounts, prices or personal content (SR-103) | As recommended | 2026-12-07 |
+| CH-25 | Limit offline turnstile checks when revocations are stale? | Refuse offline checks when the revocation list is over 10 minutes old; mark codes used locally (SR-104) | As recommended | 2026-12-07 |
+| CH-27 | Agree AS-04 and AS-09? | AS-04: 4 per fan per match, club-set up to a platform maximum of 8. AS-09: face value is the price the original buyer paid, including fees | As recommended (requirements.md update is a hand-back) | 2026-12-07 |
 
 ## Change history
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 0.7 | 2026-12-07 | Steps 7 to 9: test plan ST-01 to ST-57 and pen tests PT-01 to PT-07 (every Must has a test; none run); risk register R-01 to R-15; detection use cases DU-01 to DU-16; playbooks PB-01 to PB-09; kill switch K1 to K4. Round 5 decisions recorded: CH-15, CH-22, CH-25, CH-27; SR-101 to SR-104 added. |
 | 0.6 | 2026-12-07 | Step 6: challenge log CH-15 to CH-29. DV-01 and DV-03 accepted by Owais with compensating controls; DV-02 decided as bands (SR-100); SR-76 written. |
 | 0.5 | 2026-12-07 | Step 5: baseline check (multi-club, AI, cloud and containers, delivery); SR-97 to SR-99; deviations DV-01 to DV-03 for Owais. Live finding: `main` is not protected. |
 | 0.4 | 2026-12-07 | Step 4: SR-40 to SR-96 (SR-76 reserved), 56 new requirements with threats, component, acceptance test, priority, layer and standard; proposed changes to SR-12, SR-24, SR-38, SR-39, D-15. TM-Q7 to TM-Q9 recorded. |
