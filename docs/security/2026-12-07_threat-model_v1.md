@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.7 (draft, in progress) |
-| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-104; baseline check with deviations DV-01 to DV-03 (decided); challenge log CH-15 to CH-29; test plan, risk register, detection use cases, playbooks and AI kill switch. Step 10 follow after Owais answers each question round. |
+| **Version** | 1.0 (draft for sign-off) |
+| **Status** | All ten steps drafted: 59 threats (T-01 to T-59), 3 attack trees, abuse cases AB-15 to AB-54, security requirements SR-40 to SR-104, baseline check with three deviations decided, challenges CH-15 to CH-29, test plan ST-01 to ST-57 and PT-01 to PT-07, risk register R-01 to R-15, detection DU-01 to DU-16, playbooks PB-01 to PB-09, AI kill switch, hand-backs HB-01 to HB-28. Awaiting Owais's sign-off. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -842,7 +842,7 @@ The test wording is in requirements.md; this table adds the type, timing and evi
 
 ## 8. Risk register
 
-What remains after the designed controls, assuming their tests pass. Owners are proposed; Owais confirms each. **Accepted** appears only where Owais has accepted the risk in writing or on a decision card; everything else is **Open** until Owais decides. Nothing here is accepted on Owais's behalf.
+What remains after the designed controls, assuming their tests pass. Owners and treatments for R-04 to R-15 were approved by Owais on 2026-12-07; approving a treatment does not accept the risk. **Accepted** appears only where Owais has accepted the risk in writing or on a decision card; everything else is **Open** until Owais decides. Nothing here is accepted on Owais's behalf.
 
 | ID | Residual risk | Threats | Rating after controls | Treatment | Owner | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -853,7 +853,7 @@ What remains after the designed controls, assuming their tests pass. Owners are 
 | R-05 | The chatbot gives a wrong answer that is grounded in a correct but misread policy | T-03, AB-39 | Medium | Mitigate: citations (SR-38), handoff (FR-36), wording "check the policy linked" | Owais | Open |
 | R-06 | Touts transfer tickets to accounts they control and sell for cash off-platform | T-05, AB-28 | High | Mitigate: transfer rate limits (SR-11), step-up (SR-45), verified fans (D-13); off-platform cash cannot be fully prevented | Owais | Open |
 | R-07 | A club manager with legitimate access exports their own club's fan data and misuses it | Insider, T-47 | Medium | Mitigate: export audit, per-club pseudonymous IDs (SR-94); accept the rest as a club's own data responsibility | Owais | Open |
-| R-08 | Up to 10 minutes of revocation lag offline: a voided ticket can be used once at one gate | T-25 | Low | Accept the window, mitigated by local used-code marking and sync (SR-104) | Owais | Open (the 10-minute limit was decided, the residual is not yet accepted) |
+| R-08 | Up to 10 minutes of revocation lag offline: a voided ticket can be used once at one gate | T-25 | Low | Accept the window, mitigated by local used-code marking and sync (SR-104) | Owais | Accepted (Owais, 2026-12-07) |
 | R-09 | Audit records keep a deleted fan's ID until expiry | LINDDUN Non-repudiation | Low | Accept (IDs not names) | Owais | Accepted (D-29, 2026-12-07) |
 | R-10 | Demo profile: single AZ, no deletion protection, 1-day audit retention, lower chat limits | Availability | Low (fake data) | Accept for the demo profile only; security controls identical (SR-29) | Owais | Accepted (D-18, D-21, HLD deployment profiles) |
 | R-11 | A zero-day in an AWS-managed service (Bedrock, Cognito, RDS) | Out of scope internals | Medium | Transfer to AWS under the shared-responsibility model; monitor AWS security bulletins | Owais | Open |
@@ -916,13 +916,60 @@ Every switch is audited, works without a deploy, and is exercised every quarter 
 
 ## 10. Hand-backs
 
-Pending (step 10). Proposals only; nothing is applied to the requirements or architecture until Owais approves.
+Proposals only. Nothing below has been applied to requirements.md, security-review.md or the architecture v2 files. Each is applied in a separate pull request after Owais approves.
+
+### 10.1 Design changes for the architect
+
+| ID | Change | Files affected | Driven by |
+| --- | --- | --- | --- |
+| HB-01 | Add trust boundary TB8 (delivery: repository, CI runners, coding agents, ECR, Terraform state) and TB9 (between profile accounts, including the showcase site and the always-on local Cognito pool) to the Level 0 and Level 1 DFDs and to trust-boundaries.md, with their crossings | dfd.md, trust-boundaries.md, diagrams 01 and 02 | F1-03, F1-04, TM-Q2 |
+| HB-02 | Amend ADR-02: fan RLS context, transaction-scoped context with pool reset, no `BYPASSRLS`, per-path system roles calling ID-only `SECURITY DEFINER` functions; draw the system paths (relay, webhook, retention, reports, partner multi-club) in the Level 1 DFD | adr.md, dfd.md, hld.md section 4, diagram 06 | TM-Q4, CH-17, CH-18, SR-42 to SR-44 |
+| HB-03 | Amend ADR-11: role and club claims set from the database by a pre-token-generation function; passkeys or security keys for platform admins and content publishers; content-publisher role | adr.md, hld.md component catalogue | CH-19, CH-22, SR-40, SR-101, SR-102 |
+| HB-04 | Amend ADR-15: KMS asymmetric keys for scoped chat tokens and for ticket-code signing, with rotation; add both to the key inventory | adr.md, data-catalogue.md | CH-20, TM-Q8, SR-54, SR-63, SR-96 |
+| HB-05 | Amend ADR-20 and ADR-21: the email sender gets rendered content from a narrow internal route; queue bodies hold IDs only | adr.md, dfd.md (F34) | CH-21, SR-61 |
+| HB-06 | Name the D6 chat-history store, its KMS key and its access policy | hld.md, data-catalogue.md | F1-02, SR-72 |
+| HB-07 | Reclassify flow C5 (and X-03) from Pub to Per, since it carries the fan's question to the embedding model | dfd.md, trust-boundaries.md | F1-01, SR-75 |
+| HB-08 | Edge: ALB accepts only CloudFront and the API Gateway VPC link; dedicated partner listener; no caching on API and stream paths | adr.md (ADR-03), hld.md runtime view | SR-46, SR-47 |
+| HB-09 | Amend ADR-18: OIDC federation, read-only plan role for pull requests, apply only from protected main with approval, actions pinned to SHA, SBOM, admission-time signature verification | adr.md | SR-80 to SR-83 |
+| HB-10 | New ADR for AWS Organizations guardrails (SCPs, root controls, break-glass); amend ADR-13 (endpoint policies, egress allow-list) and ADR-17 (Security Hub CIS and FSBP, kube-bench, application log copy to the log-archive account) | adr.md, hld.md | SR-86, SR-87, SR-88, SR-97, SR-98 |
+| HB-11 | Amend ADR-26: kill switch K1 to K4, platform-wide ceiling, per-turn audit metadata without content, no cross-session memory, refund form built from API data | adr.md, dfd.md Level 2 AI, diagram 03 | TM-Q3, CH-23, SR-62, SR-64, SR-69 |
+| HB-12 | Turnstile design: signed rotating codes, public key and revocation list on the device, 10-minute staleness limit, used-code sync; update flow L0-8 | dfd.md, hld.md, data-catalogue.md (offline validation list) | TM-Q8, CH-25, SR-54, SR-104 |
+| HB-13 | Audit log: unique keys with conditional writes, hash chain, fail-closed list of actions, IDs-only records | adr.md (ADR-06), data-catalogue.md | TM-Q9, CH-15, SR-77, SR-103 |
+| HB-14 | Knowledge-base publishing workflow: content publisher, second approver, staging index evaluation before go-live, rollback (K4) | dfd.md (F25), trust-boundaries.md (X-09) | CH-22, SR-67, SR-102 |
+| HB-15 | Seat availability bands outside the owning club | hld.md, dfd.md (L0-8, F8) | DV-02, SR-100 |
+| HB-16 | Demo profile: demo hostnames in a zone inside the demo account; demo staff accounts created at deploy with random passwords and TOTP on the presenter's device | hld.md section 6, demo-plan.md | CH-28, SR-90 |
+
+### 10.2 New or changed requirements for the product owner (requirements.md v1.8)
+
+| ID | Change | Driven by |
+| --- | --- | --- |
+| HB-17 | Add SR-40 to SR-104 as Draft in section 7; update the summary counts; existing IDs unchanged | Step 4, step 5, round 5 |
+| HB-18 | Record the decisions from this threat model as D-30 onwards: TM-Q1 company-ending failure; TM-Q2 scope; TM-Q3 no cross-session memory; TM-Q4 cross-club system paths; TM-Q5 fan step-up; TM-Q6 handoff transcript; TM-Q7 cited answers Must; TM-Q8 signed ticket codes; TM-Q9 audit fail-closed; DV-01, DV-02, DV-03; CH-15; CH-22; CH-25 | Decisions in this document |
+| HB-19 | SR-38: priority Should to Must; scope covers money, refund, price, eligibility and accessibility answers | TM-Q7, CH-16 |
+| HB-20 | SR-12: add "codes are signed and verified as in SR-54"; D-15: offline fallback is a public key and a revocation list with a 10-minute staleness limit | TM-Q8, CH-25 |
+| HB-21 | SR-24: add the SR-74 AI triggers; SR-39: add the SR-68 triggers; SR-78: add per-turn chat metadata | CH-23, SR-68, SR-74 |
+| HB-22 | AS-04 and AS-09 to Agreed; FR-13, FR-22 and NFR-07 to Agreed | CH-27 |
+| HB-23 | D-17 amended for platform admins and content publishers (passkeys); D-06 and Appendix A: add the content-publisher role (eighth role) with its row in the matrix; platform admins lose knowledge-base publishing | CH-22 |
+| HB-24 | FR-36: the fan can share the current session's transcript with the support agent on handoff; FR-10 and FR-29: availability shown in bands | TM-Q6, DV-02 |
+| HB-25 | NFR-22: Could to Should, with a grounding metric (100% of money, policy and accessibility answers cite a source or hand off, on at least 150 questions) | CH-24 |
+| HB-26 | security-review.md: mark CH-02 (TM-Q5), CH-07 (SR-19, SR-30) and CH-11 (SR-36, SR-67) Resolved; link this threat model as the KAN-13 output | Section 4.4 |
+| HB-27 | Name a backup responder for security alerts; close GQ-02 (vector store region) before the first chatbot sprint | CH-26, CH-29 |
+| HB-28 | Create Jira tickets for the new requirements only after Owais approves this list (D-12) | D-12 |
 
 ## 11. Sign-off
 
-| Role | Name | Decision | Date | Notes |
+This document is a draft for Owais's decision. Signing records that the threat model, requirements and risk register are agreed as a basis for build; it does not mark any control as met. Controls are Met only when their section 7 tests pass.
+
+| Check before signing | Where |
+| --- | --- |
+| Every Must requirement has a test | Section 7 (checked by script: no Must without a test) |
+| Every accepted risk was accepted by Owais and is recorded with a date | Section 8, Decisions in this document |
+| No control is marked Met | Sections 4 and 7 |
+| Hand-backs reviewed | Section 10 |
+
+| Role | Name | Decision (Approved / Approved with changes / Rejected) | Date | Notes |
 | --- | --- | --- | --- | --- |
-| Accountable security engineer | Owais | Not signed off | | |
+| Accountable security engineer | Owais | | | |
 
 ## Decisions in this document
 
@@ -944,11 +991,14 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 | CH-15 | Keep sales figures out of audit records? | IDs, action types and results only; no amounts, prices or personal content (SR-103) | As recommended | 2026-12-07 |
 | CH-25 | Limit offline turnstile checks when revocations are stale? | Refuse offline checks when the revocation list is over 10 minutes old; mark codes used locally (SR-104) | As recommended | 2026-12-07 |
 | CH-27 | Agree AS-04 and AS-09? | AS-04: 4 per fan per match, club-set up to a platform maximum of 8. AS-09: face value is the price the original buyer paid, including fees | As recommended (requirements.md update is a hand-back) | 2026-12-07 |
+| R-04 to R-15 | Approve the proposed treatments for open risks? | Approve treatments with Owais as owner; risks stay Open until tests pass | Treatments approved; risks remain Open (not accepted) | 2026-12-07 |
+| R-08 | Accept that a voided ticket can be used once within the 10-minute offline window? | Accept the residual (SR-104 flags it on sync) | Accepted (risk accepted by Owais) | 2026-12-07 |
 
 ## Change history
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.0 | 2026-12-07 | Step 10: hand-backs HB-01 to HB-28; sign-off box. R-04 to R-15 treatments approved and R-08 accepted by Owais. Draft for sign-off. |
 | 0.7 | 2026-12-07 | Steps 7 to 9: test plan ST-01 to ST-57 and pen tests PT-01 to PT-07 (every Must has a test; none run); risk register R-01 to R-15; detection use cases DU-01 to DU-16; playbooks PB-01 to PB-09; kill switch K1 to K4. Round 5 decisions recorded: CH-15, CH-22, CH-25, CH-27; SR-101 to SR-104 added. |
 | 0.6 | 2026-12-07 | Step 6: challenge log CH-15 to CH-29. DV-01 and DV-03 accepted by Owais with compensating controls; DV-02 decided as bands (SR-100); SR-76 written. |
 | 0.5 | 2026-12-07 | Step 5: baseline check (multi-club, AI, cloud and containers, delivery); SR-97 to SR-99; deviations DV-01 to DV-03 for Owais. Live finding: `main` is not protected. |
