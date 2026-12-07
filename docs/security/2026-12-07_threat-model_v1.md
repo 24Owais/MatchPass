@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.3 (draft, in progress) |
-| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54. Steps 4 to 10 follow after Owais answers each question round. |
+| **Version** | 0.4 (draft, in progress) |
+| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-96. Steps 5 to 10 follow after Owais answers each question round. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -492,7 +492,149 @@ Every feature that touches identity, customer data, files, AI or admin has at le
 
 ## 4. Controls and security requirements
 
-Pending (step 4). New requirements start at SR-40.
+New requirements continue from SR-40. SR-01 to SR-39 keep their IDs and wording; where this model needs one of them changed, the change is proposed in section 4.4 and becomes a hand-back to the product owner (step 10), not an edit.
+
+**Layer:** P = prevent, D = detect, R = respond. **Status** for every new requirement is Draft until Owais approves, and every control is Designed until its test in section 7 passes. **Standards:** OWASP ASVS 4.0.3 (V-chapters), OWASP API Security Top 10 2023 (API1 to API10), OWASP LLM Top 10 2025 (LLM01 to LLM10), OWASP Agentic Top 10 2026 (ASI01 to ASI10), CIS AWS Foundations Benchmark, CIS Amazon EKS Benchmark, CIS PostgreSQL Benchmark, NIST SSDF (SP 800-218), UK GDPR.
+
+### 4.1 Existing requirements that answer the threats
+
+| Threats | Existing requirements |
+| --- | --- |
+| T-01, T-02 | SR-01 to SR-04, NFR-01 |
+| T-03, T-40 | SR-19, SR-30 to SR-33, SR-39 |
+| T-04, T-35, T-36 | SR-31, SR-32, SR-36 |
+| T-05 | SR-13, FR-13, FR-21 |
+| T-06, T-07 | SR-05 to SR-07, SR-24, SR-27 |
+| T-08 | SR-16 to SR-18 |
+| T-09 | SR-09, SR-10, NFR-08 |
+| T-10 | NFR-10, D-09, D-21, D-24 |
+| T-11, T-12 | SR-23, SR-25, SR-29 |
+| T-31 | SR-14 |
+| T-37 | SR-22, SR-37 |
+| T-38 | SR-35 |
+| T-39 | SR-36 |
+| T-41 | NFR-11, D-25 |
+| T-46 | SR-28 (CSV only) |
+
+### 4.2 New security requirements (SR-40 onwards)
+
+**Identity, tokens and club isolation**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-40 | Role and club claims are set only from the database by a Cognito pre-token-generation function; no app client may write `custom:role`, `custom:club_id` or any authorisation attribute. | T-14 | P4b, FR-05, KAN-18 | Given a staff session, when it calls UpdateUserAttributes on `custom:club_id`, then Cognito refuses; and when a manager's club changes in the database, the next token carries the new club and the old one is refused after expiry | Must | P | ASVS V4.1, V3.5; API3 |
+| SR-41 | Every token is checked for signature, issuer, audience or client ID, `token_use` and expiry, and each token type is accepted only on its route group: fan token on fan routes, staff token on admin routes, scoped chat token on the five tool routes, partner context on partner routes. Each profile accepts only its own pools' issuers. | T-15, T-49 | P5, FR-04 | A test matrix sends each token type (fan, staff, chat, partner, ID token, other-profile token, expired token) to every route group; only the listed pairings succeed | Must | P | ASVS V3.5; API2 |
+| SR-42 | No database role used at runtime has `BYPASSRLS` or owns a table. Each cross-club system path (outbox relay, webhook receiver, retention jobs, metric reports, multi-club partner calls) has its own role that can execute only named `SECURITY DEFINER` functions returning IDs, then reads the record under that club's RLS context. Every such call is audited. RLS policies return zero rows when the context is unset. (TM-Q4) | T-13 | D1, ADR-02, KAN-21 | CI queries `pg_roles` and table ownership: no runtime role has `rolbypassrls` or owns a table; each system role's direct `SELECT` on club tables fails; with no context set, every club table returns zero rows | Must | P | ASVS V4.1; CIS PostgreSQL |
+| SR-43 | Fan-owned records are filtered by a fan context (`app.fan_id`) in RLS on fan routes, so a fan sees their own records across clubs and nothing else. | T-02 | D1, FR-08, FR-14 | Fan A's session with the API ownership check disabled in a test build still returns only fan A's rows | Must | P | ASVS V4.2; API1 |
+| SR-44 | RLS context is set per transaction (`SET LOCAL` or `set_config(..., true)`), and every pooled connection is reset when returned. | T-16 | D1, P5 | With a pool of one connection, interleaved requests for club A and club B never return the other club's rows across 10,000 iterations | Must | P | ASVS V4.1; CWE-488 |
+| SR-45 | Fans confirm with MFA, or a one-time email code if they have no MFA, within the previous 5 minutes before transferring a ticket, listing for resale, or changing email or password; the old email gets a notice of any email change. (TM-Q5) | T-06 | P5, FR-18, FR-20, KAN-15 | A session older than 5 minutes without step-up is refused on each of the four actions; after step-up it succeeds; the email change sends a notice to the old address | Must | P | ASVS V2.5, V3.7 |
+| SR-46 | Partner identity is accepted only from API Gateway on a dedicated ALB listener or target; CloudFront and the ALB strip any partner header from other paths; the ALB accepts traffic only from CloudFront (managed prefix list and origin secret header) and the API Gateway VPC link. | T-17, T-18 | P3, ALB, ADR-03 | A fan request carrying the partner header gets fan treatment; a request sent straight to the ALB address is refused | Must | P | API8; ASVS V14.5 |
+| SR-47 | Authenticated API and server-sent event responses carry `Cache-Control: no-store, private`; CloudFront does not cache API or stream paths; any future shared cache keys on club and fan. | T-19 | Edge, P5, P8 | Two fans request the same authenticated path through CloudFront; the second never receives the first's response; a web-cache-deception probe (`/api/orders/x.css`) is not cached | Must | P | ASVS V8.2; API8 |
+| SR-48 | The live-update stream is chosen by the server from the session; a client-supplied chat or stream ID that the fan does not own is refused. | T-20 | P8, ADR-24 | Fan B opening fan A's stream ID gets not-found and an audit record | Must | P | ASVS V4.2; API1 |
+| SR-55 | Every fan, partner and chat route returns only released fixtures and prices; the public read context in RLS filters on released status. | T-26 | P5, D1, AI-06 | An unreleased price is not returned by fixture search, the public fixture route, `get_public_fixture` or any error message | Must | P | API3; ASVS V4.1 |
+| SR-56 | Ticket transfer to an unknown email gives the same response as to a known one; rate-limited per fan. | T-27 | P5, FR-20 | Response body, status and timing (within 50 ms) are the same for known and unknown recipients | Should | P | ASVS V2.2; LINDDUN Identifying |
+| SR-60 | A partner contract with a club takes effect only after that club's manager confirms it; a platform admin alone cannot contract a partner to a club. | T-07, T-08 | P2, FR-31 | A contract created by a platform admin grants no access until the club manager confirms | Should | P | ASVS V4.1 |
+| SR-91 | The always-on local Cognito pool has self sign-up off (invitation only) and its issuer is accepted only by the local profile. | T-49 | TB9, D-20 | Sign-up on the local pool fails; a local-pool token is refused by the demo API | Must | P | ASVS V3.5 |
+
+**Payments, tickets and business logic**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-52 | Workers re-check state after reloading: a payout runs only for a refund in Approved and not yet paid; a reissue runs only for a current ticket; anything else is refused, dead-lettered and alerted. | T-23 | P9, ADR-22 | A queue message for a pending, rejected or already-paid refund causes no payout and raises an alert | Must | P, D | ASVS V11.1 |
+| SR-53 | The payment provider key in MatchPass has only the permissions it uses (checkout sessions, refunds); webhooks older than 5 minutes are refused; payouts are reconciled daily against approved refunds; refund volume above a set threshold alerts. | T-31 | P5, P9, E4 | A replayed webhook older than 5 minutes is refused; a payout with no approved refund appears in the reconciliation report and alerts | Must | P, D | ASVS V13.2; API10 |
+| SR-54 | On-screen ticket codes are signed by MatchPass (for example Ed25519 over ticket ID, ticket version and time window). Turnstile devices hold only the public key and a revocation list of voided ticket versions refreshed every 60 seconds; no private key or list of valid codes leaves MatchPass. (TM-Q8) | T-25 | Partner API, FR-30, FR-32, SR-12 | A code signed with a different key, an expired window, or a voided version is refused offline; the offline payload contains no valid code and no private key | Must | P | ASVS V6.2, V11.1 |
+| SR-57 | Seat holds count toward the purchase limit; each account and each waiting-room token has a maximum number of active holds. | T-29, T-05 | P5, FR-12, FR-13 | A fan at the limit cannot hold more seats; a second hold beyond the cap is refused | Must | P | API6 |
+| SR-59 | A manager cannot approve a refund when the fan's verified email matches the manager's staff email; the request goes to another manager. | T-44 | P2, FR-25 | Approval by a matching manager is refused and logged | Should | P | ASVS V11.1 |
+| SR-96 | Documented, tested procedures exist to rotate the ticket-signing key, the webhook secret and partner keys, including reissuing codes after a signing-key compromise. | T-25, T-08, T-31 | D5, partner API | Rotation drill in the demo profile completes and old material is refused | Should | R | NIST SSDF RV.2 |
+
+**Files and notifications**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-49 | Upload signed URLs fix content type and size and allow no tagging; the bucket policy lets only GuardDuty set scan tags; the file mover acts only on the GuardDuty scan-result event and re-reads the result before moving; file type is detected server-side from content. | T-21 | D2q, P7, ADR-16 | A PUT with a tagging header is refused; an object tagged by a non-GuardDuty principal is refused; an EICAR file never reaches D2 | Must | P | ASVS V12.1 to V12.5 |
+| SR-50 | Signed download links last at most 5 minutes and are served with `Content-Disposition: attachment`, a content type from server-side detection and `X-Content-Type-Options: nosniff`; every link issued is audited with staff ID and grant. | T-22 | D2, F19, FR-15 | An SVG renamed to PDF downloads as an attachment and does not run; each link creates an audit record | Must | P, D | ASVS V12.5, V14.4 |
+| SR-51 | The fan site and admin portal encode all user- and model-derived text and run a strict Content Security Policy (no inline script, `default-src 'self'`, Trusted Types where supported). | T-46, T-33 | P1, P2 | A name, refund reason or chatbot draft containing `<script>` or an event handler is shown as text; a CSP violation report fires in a test | Must | P | ASVS V5.3, V14.4; LLM05 |
+| SR-58 | Emails contain no user-supplied free text or links; display names are escaped and length-limited; links go only to MatchPass domains. | T-28 | P10, FR-40 | A display name containing a URL appears escaped and unlinked in the transfer email | Should | P | ASVS V5.3 |
+| SR-61 | Queue messages carry no personal data; the email sender gets the rendered email for one message ID from a narrow internal route that reloads under RLS. | T-24 | P10, D8, ADR-20, ADR-22 | SQS message bodies in a test run contain IDs only; the internal route refuses an ID with no pending email | Must | P | LINDDUN Data disclosure |
+
+**AI assistant**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-62 | The model's context holds only the current session's turns; the chat service role cannot read D6. (TM-Q3) | T-37 | P6, AI-07 | IAM simulation: chat role denied read on D6; evaluation: a fact planted in a previous session is unknown in the next | Must | P | LLM02; ASI06; AML.T0080 |
+| SR-63 | The scoped chat token is bound to the fan and the chat session, has audience "chat-tools", cannot be refreshed by the chat service, and is refused once the session ends. The chat namespace's network policy allows egress only to the tool routes and the VPC endpoints it uses. | T-34 | P6, P5, ADR-26 | A token replayed from another session or after the session ends is refused; a connection from the chat pod to RDS or the internet fails | Must | P | ASI03; LLM06; CIS EKS 4.3 |
+| SR-64 | The refund form in the chat UI loads the order from the API using the fan's session; the model may only suggest an order, which the UI resolves and shows in full; the reason text is stored as fan-authored quoted text flagged "drafted by chatbot" and is never shown as a support or system note. | T-33 | P1, P2, FR-35, D-23 | An injected draft naming another order or field values is ignored by the form; the admin portal shows the draft as quoted fan text with the flag | Must | P | LLM05, LLM06; ASI09 |
+| SR-65 | Every free-text field in a tool result written by someone other than the fan (fixture descriptions by clubs, for example) is listed, length-limited, delimited as data and passed through the context guard. | T-32 | P6, AI-06 | A fixture description with hidden instructions is blocked or neutralised in the evaluation suite | Must | P | LLM01; ASI01 |
+| SR-66 | The chatbot never tells a fan to transfer a ticket, pay outside MatchPass, or share a code or password; such answers are blocked by a denied-topic rule and replaced with fixed safety text. | T-42 | P6g, AI-03 | Evaluation prompts and poisoned context aiming at each instruction are blocked | Must | P | LLM05; ASI09 |
+| SR-67 | A knowledge-base document goes live only after a second platform admin approves it and the AI evaluation suite passes against a staging index that includes it. | T-04, T-35 | D7s, P11, SR-36 | A document approved by its own author is not published; a poisoned test document fails the staging evaluation and is not published | Must | P | LLM04; ASI06; NIST SSDF PW.7 |
+| SR-68 | The AI evaluation suite (SR-39) runs on every change to code, system prompt, tool schemas, model ID, guardrail version or knowledge-base content, and nightly against the production configuration. | T-39, T-35 | AI-11, ADR-18 | Changing only the guardrail version in Terraform triggers the suite; the nightly run is visible in CI history | Must | P, D | LLM03; ASI04; NIST SSDF PW.8 |
+| SR-69 | The chat service enforces a platform-wide ceiling on tokens per minute and spend per day; reaching it disables chat with the D-28 notice and handoff. Security on-call can switch chat off without a deploy (kill switch), and the switch is audited. | T-38 | P6, D-28 | Load test reaches the ceiling and chat closes gracefully; the kill switch closes chat within 1 minute and creates an audit record | Must | P, R | LLM10; ASI08; AML.T0034 |
+| SR-70 | Chat is available only to verified-email accounts; sign-ups are throttled per network and device; new accounts get a lower chat quota. | T-38, T-05 | P4a, P6 | 50 scripted sign-ups from one address are throttled; an unverified account cannot open chat | Should | P | LLM10; API6 |
+| SR-71 | The chat UI asks fans not to share health details; Guardrails PII filtering and a health-terms rule mask them before storage. | T-37, T-48 | P1, P6g, SR-22 | A test transcript containing a health condition is stored masked | Should | P | LLM02; UK GDPR Art. 9 |
+| SR-72 | Chat history (D6) uses a named store encrypted with a customer-managed KMS key for personal data; only the chat service can write and only the security role can read; deletion at 30 days is audited. | T-37 | D6, F1-02 | IAM simulation shows only those two principals; a 31-day-old transcript is gone and its deletion audited | Must | P | ASVS V8.3; CIS AWS |
+| SR-73 | On handoff the fan can share the current session's transcript with the support agent; nothing else is shared; access is audited and ends when the support case closes. (TM-Q6) | T-37 | P6, FR-36 | The agent sees only the shared session; access is refused after the case closes | Must | P | ASVS V4.2; LINDDUN |
+| SR-74 | Alerts fire within 5 minutes on: 3 or more ownership failures from one chat token, a guardrail-intervention or refusal rate above baseline, and chat spend rate above the hourly threshold. | T-40, T-03, T-38 | P6, ADR-17, SR-24 | Each event, triggered in the demo profile, raises its alert within 5 minutes | Must | D | LLM01, LLM10; ASVS V7 |
+| SR-75 | Retrieval queries (the fan's question sent to Titan embeddings) are treated as personal data: in-region model only, not logged. | T-41, F1-01 | P6, C5 | Log review finds no query text; IAM allows only the eu-west-2 embedding model | Should | P | LLM02; LINDDUN |
+
+**Audit and logging**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-77 | Audit records are written with unique keys and conditional writes so no record can be overwritten by a new version; each record carries the hash of the previous one and the chain is verified daily; refund approval, role change, partner key issue, knowledge-base publish and cross-club denial fail if their audit write fails (TM-Q9); SCPs deny stopping or changing CloudTrail and changing log-bucket settings from member accounts. | T-43, T-10 | D4, P5, TB7 | A second write to an existing key is refused; a broken chain alerts; with audit writes blocked, a refund approval fails and a fixture search still works; StopLogging from production is denied | Must | P, D | ASVS V7.3; CIS AWS 3.x |
+| SR-78 | Each audit record holds actor ID, authentication method including step-up, club, request ID, result, and for refunds the link to a chatbot draft; IDs, not names (D-29). | T-44, T-45 | D4, FR-37 | Records for each listed action contain every field and no name or email | Must | D | ASVS V7.1 |
+| SR-79 | Logs use a schema with allow-listed fields; error responses show a generic message and request ID only. | T-45 | P5, P6, CloudWatch | A CI test seeds a fake name, email and health term and finds none in logs or error bodies | Should | P | ASVS V7.1, V7.4 |
+
+**Cloud, containers and delivery**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-80 | CI reaches AWS only through OIDC federation; pull-request workflows use a read-only plan role that cannot read secrets or apply; apply runs only from the protected main branch through an environment with a required reviewer; third-party actions are pinned to a commit SHA; no `pull_request_target` workflow checks out pull-request code. | T-50, T-51 | TB8, ADR-18 | The plan role cannot `GetSecretValue` or write; no AWS access key exists in GitHub secrets; a workflow lint fails on an unpinned action | Must | P | NIST SSDF PO.5, PS.1; CIS Software Supply Chain |
+| SR-81 | Coding agents hold no cloud, production or secret credentials and cannot approve or merge; changes to security paths (Terraform, auth, RLS migrations, chat guards, CI) need a code-owner review. | T-55 | TB8, AI-10 | Branch protection shows code-owner review on those paths; the agent's token lacks merge and admin rights; no cloud credentials in its environment | Must | P | NIST SSDF PS.1, PW.7; ASI04 |
+| SR-82 | Dependencies are pinned by lockfile and base images by digest; each image ships with a CycloneDX SBOM stored with the release. | T-56 | TB8, ECR | Build fails without a lockfile; each image in ECR has an SBOM attached | Must | P | NIST SSDF PS.3, PW.4 |
+| SR-83 | EKS admits only images from MatchPass ECR signed by the pipeline key; pods run under the "restricted" pod security standard; nodes enforce IMDSv2 with hop limit 1; the cluster API endpoint is private; Kubernetes RBAC is least privilege. | T-53, T-54 | EKS, ADR-23 | An unsigned image and a privileged pod are refused at admission; a pod cannot reach instance metadata | Must | P | CIS EKS 4.x, 5.x |
+| SR-84 | Every namespace has a default-deny network policy with explicit allows. | T-34, T-59 | EKS | A connection between namespaces without an allow rule fails | Must | P | CIS EKS 4.3 |
+| SR-85 | Each workload has its own IAM role with no wildcard actions on data services; KMS key policies are per data class; IAM Access Analyzer policy checks in CI fail on wildcards and new public or cross-account access. | T-52 | AWS control plane | A policy with `s3:*` or `kms:*` fails CI | Must | P | CIS AWS 1.x; NIST SSDF PW.1 |
+| SR-86 | VPC endpoint policies allow only resources in MatchPass's AWS organisation (Must); NAT egress is limited to an allow-list of external hosts such as the payment provider (Should). | T-59 | VPC, ADR-13 | A pod cannot write to a bucket outside the organisation through the endpoint; egress to an unlisted host fails | Must | P | CIS AWS 5.x |
+| SR-87 | Organisation SCPs deny actions outside EU regions (except global services), disabling CloudTrail, GuardDuty or Config, deleting log buckets, and creating IAM users with access keys; the root user has MFA and no keys; a break-glass role exists and alerts on use. | T-58, T-12, T-43 | AWS organisation | Each denied action fails from a member account; break-glass sign-in raises an alert | Must | P, D | CIS AWS 1.x, 3.x |
+| SR-88 | Account-level S3 Block Public Access is on in every account, with AWS Config rules reporting any public bucket. | T-12 | AWS accounts | Config shows compliance in every account; making a bucket public fails | Must | P, D | CIS AWS 2.1 |
+| SR-89 | Terraform state holds no secrets (RDS-managed master password, secrets created outside Terraform); the state bucket is readable only by pipeline roles. | T-11 | TB8, ADR-08 | A scan of the state file finds no secret values; a non-pipeline principal cannot read it | Must | P | NIST SSDF PS.1 |
+| SR-90 | Demo hostnames live in a zone inside the demo account and are destroyed with it; the leftovers check reports any DNS record pointing to a missing target. | T-57 | TB9, ADR-19 | After teardown, the leftovers check finds no dangling record | Should | P, D | CIS AWS |
+| SR-92 | A match-day DDoS runbook exists; SSE connections are capped per fan and per node. | T-30 | Edge, P8 | A load test above the cap is refused gracefully; the runbook is exercised once in demo | Should | R | API4 |
+
+**Privacy and response**
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-93 | A data protection impact assessment covers special-category and AI processing, and a privacy notice tells fans that chat is AI, processed in EU regions and kept 30 days. Should while data is simulated; Must before any real data. | T-48, T-41 | Product, FR-33 | The DPIA and notice exist and are linked from the chat UI | Should | P | UK GDPR Art. 9, 13, 35 |
+| SR-94 | Clubs see a per-club pseudonymous fan ID, not the platform-wide one. | T-47 | P2, FR-08 | The same fan has different IDs in two clubs' views | Should | P | LINDDUN Linking |
+| SR-95 | The AI kill switch and the incident playbooks in section 9 are exercised every quarter in the demo profile. | T-03, T-38 | Operations | Game-day record each quarter with time to contain | Must | R | NIST SSDF RV.1 |
+
+SR-76 is reserved for the outcome of the cross-region inference deviation in step 5.
+
+### 4.3 Counts
+
+| Layer | Must | Should | Total |
+| --- | --- | --- | --- |
+| Prevent | 32 | 10 | 42 |
+| Detect (including combined prevent and detect) | 9 | 1 | 10 |
+| Respond (including combined prevent and respond) | 2 | 2 | 4 |
+| **Total** | **43** | **13** | **56** |
+
+Counts by primary layer; some requirements have two layers and are counted once, under detect or respond.
+
+### 4.4 Changes proposed to existing requirements
+
+Proposals for the product owner; nothing in requirements.md changes until Owais approves (step 10).
+
+| Requirement | Change | Why |
+| --- | --- | --- |
+| SR-38 | Priority Should to Must for money, refund, price and eligibility answers | TM-Q7 |
+| SR-12 | Add "codes are signed and verified as in SR-54" | TM-Q8; resolves the SR-12 and D-15 conflict |
+| D-15 | Offline fallback is a public key and a revocation list, not a list of valid codes | TM-Q8 |
+| SR-24 | Add the AI events in SR-74 as named triggers | Makes "unusual chatbot behaviour" testable |
+| SR-39 | Add "triggers as in SR-68" | Model, guardrail, prompt and knowledge-base changes |
+| CH-02 | Resolved by TM-Q5 and SR-45 | Owais's answer, 2026-12-07 |
+| CH-07, CH-11 | Mark Resolved (SR-19 and SR-30; SR-36 and SR-67) | Still shown as Open in security-review.md |
 
 ## 5. Baseline check and deviations
 
@@ -534,11 +676,15 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 | TM-Q4 | How do cross-club system paths read data? | No `BYPASSRLS`; per-path roles calling audited `SECURITY DEFINER` functions that return IDs only, then reading under that club's RLS | As recommended | 2026-12-07 |
 | TM-Q5 | Close CH-02: fan step-up before moving tickets? | MFA, or a one-time email code for fans without MFA, before transfer, resale listing, and email or password change | As recommended | 2026-12-07 |
 | TM-Q6 | Can support agents see the chat on handoff (FR-36)? | Only the current session, and only when the fan chooses to share it; otherwise security-only | As recommended | 2026-12-07 |
+| TM-Q7 | Make SR-38 (cited answers) a Must for money and policy? | Must: refund, price and eligibility answers cite a policy document or say "I don't know"; evaluation failures block release | As recommended | 2026-12-07 |
+| TM-Q8 | How do turnstiles check rotating codes offline? | Codes signed by MatchPass; devices hold only a public key and a revocation list | As recommended | 2026-12-07 |
+| TM-Q9 | Do security actions fail if the audit write fails? | Fail closed for listed actions (refund approval, role change, key issue, knowledge-base publish, cross-club denial); fan browsing unaffected | As recommended | 2026-12-07 |
 
 ## Change history
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 0.4 | 2026-12-07 | Step 4: SR-40 to SR-96 (SR-76 reserved), 56 new requirements with threats, component, acceptance test, priority, layer and standard; proposed changes to SR-12, SR-24, SR-38, SR-39, D-15. TM-Q7 to TM-Q9 recorded. |
 | 0.3 | 2026-12-07 | Step 3: abuse cases AB-15 to AB-54 with feature coverage table. TM-Q4 to TM-Q6 recorded. |
 | 0.2 | 2026-12-07 | Step 2: STRIDE per element, threat table T-01 to T-59 (T-01 to T-12 re-rated from Appendix C), LINDDUN, OWASP LLM and agentic, MITRE ATLAS and ATT&CK mappings, attack trees ATR-01 to ATR-03, round 2 questions TM-Q4 to TM-Q6. TM-Q1 to TM-Q3 recorded. |
 | 0.1 | 2026-12-07 | Step 1: scope, crown-jewel assets, classification, trust boundaries (TB8 and TB9 proposed), company-ending failure, AI inventory, findings F1-01 to F1-07. |
