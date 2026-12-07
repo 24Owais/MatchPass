@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.2 (draft, in progress) |
-| **Status** | Steps 1 and 2 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees). Steps 3 to 10 follow after Owais answers each question round. |
+| **Version** | 0.3 (draft, in progress) |
+| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54. Steps 4 to 10 follow after Owais answers each question round. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -411,7 +411,84 @@ Asked on decision cards; answers are recorded under "Decisions in this document"
 
 ## 3. Abuse cases
 
-Pending (step 3).
+Every feature that touches identity, customer data, files, AI or admin has at least one abuse case. AB-01 to AB-14 come from the security review and are kept unchanged; AB-15 onwards are new and trace to the threats in section 2. "Mitigated by" names existing requirements, decisions from this document (TM-Qx), or "new SR" where step 4 adds a requirement.
+
+### 3.1 Coverage by feature
+
+| Feature | Touches | Abuse cases |
+| --- | --- | --- |
+| Fan sign-up, login, password reset | Identity | AB-07, AB-15, AB-16 |
+| Fan step-up and account changes | Identity, customer data | AB-17 |
+| Fan account deletion (FR-17) | Identity, customer data | AB-18 |
+| Staff login, sessions and MFA | Identity, admin | AB-08, AB-19 |
+| Staff accounts and roles | Identity, admin | AB-20, AB-21 |
+| Club onboarding and partner keys | Admin | AB-08, AB-22 |
+| Support agents | Admin, customer data | AB-09, AB-23 |
+| Club isolation (every club route) | Customer data | AB-01, AB-24, AB-25 |
+| Fan orders and tickets | Customer data | AB-02, AB-26 |
+| Checkout and seat holds | Customer data | AB-05, AB-10, AB-27 |
+| Resale and transfer | Customer data | AB-06, AB-11, AB-28 |
+| Refund request and approval | Customer data, admin | AB-29, AB-30 |
+| Uploads (accessibility evidence, ID documents) | Files, customer data | AB-04, AB-31, AB-32 |
+| Document download by staff | Files, customer data | AB-33 |
+| Club dashboards and exports | Customer data, admin | AB-34 |
+| Partner API and offline list | Identity, customer data | AB-12, AB-35, AB-36 |
+| Emails | Customer data | AB-13, AB-37 |
+| Chatbot: policy questions | AI | AB-03, AB-38, AB-39 |
+| Chatbot: reading the fan's orders | AI, customer data | AB-40, AB-41 |
+| Chatbot: refund drafting | AI, customer data, admin | AB-42, AB-43 |
+| Chatbot: handoff to a person | AI, customer data | AB-44 |
+| Chatbot: cost and availability | AI | AB-45 |
+| Knowledge-base publishing | AI, admin | AB-46 |
+| Audit log | Admin | AB-14, AB-47 |
+| Delivery pipeline and coding agents | Admin (control plane) | AB-48, AB-49, AB-50 |
+| Cloud accounts and workloads | Admin (control plane) | AB-51, AB-52 |
+| Demo, showcase and local profiles | Identity, admin | AB-53, AB-54 |
+
+### 3.2 Abuse cases AB-15 onwards
+
+| ID | As an attacker, I want... | so that... | Threats | Mitigated by |
+| --- | --- | --- | --- | --- |
+| AB-15 | As a tout, I want to create hundreds of fan accounts with throwaway emails | I can multiply purchase limits and chat quotas | T-05, T-29, T-38 | SR-13, FR-13; new SR (sign-up velocity, global chat ceiling) |
+| AB-16 | As an attacker, I want to learn which email addresses have MatchPass accounts through sign-up, reset or ticket transfer | I can target those fans with credential stuffing and phishing | T-27 | SR-05; new SR (transfer lookup gives the same answer either way) |
+| AB-17 | As an attacker holding a stolen fan session, I want to change the account email and then transfer every ticket | the fan cannot recover the account or the tickets | T-06 | TM-Q5 step-up; SR-27; new SR |
+| AB-18 | As a fan who abused resale, I want to delete my account | the evidence of my listings disappears | T-44 | D-29 audit records keep the fan ID until expiry; AS-10 |
+| AB-19 | As a phisher, I want to proxy a club manager's login and capture the session cookie after TOTP | I can approve refunds and read sales without the password | T-07 | SR-06, SR-07 step-up, SR-24; residual risk (D-17) |
+| AB-20 | As Brennock Rovers staff, I want to call Cognito UpdateUserAttributes on my own account to set my club claim to Ashdane Albion | the API treats me as Ashdane Albion staff | T-14 | New SR (claims not user-writable, set from the database) |
+| AB-21 | As a club manager, I want to create a staff account with a platform role, or keep a leaver's account active | I gain or keep powers I should not have | T-14 | FR-05, FR-06, SR-08 |
+| AB-22 | As a phished platform admin, I want to onboard a fake club and issue it a partner key contracted to real clubs | I can validate and enumerate real clubs' tickets | T-07, T-08 | SR-06, SR-07, SR-08; new SR (contracts confirmed by the club) |
+| AB-23 | As a support agent, I want to look up a fan and read their orders or chat history | I can sell the data or stalk the fan | T-37 | Roles matrix, SR-22, TM-Q6 (only a shared session) |
+| AB-24 | As a developer adding a report, I want to run it under a role that sees all clubs because RLS is in the way | the report works quickly | T-13 | TM-Q4 (no `BYPASSRLS`, ID-only functions); new SR |
+| AB-25 | As an attacker, I want to send a request that leaves `app.club_id` set on a pooled connection | the next request, from another club, reads my club's data or I read theirs | T-16 | New SR (`SET LOCAL`, pool reset, test) |
+| AB-26 | As a fan, I want to load a static-looking URL that makes CloudFront cache another fan's order page | I can read cached personal data | T-19 | New SR (no-store on authenticated paths) |
+| AB-27 | As a tout, I want to hold seats for 10 minutes again and again from many accounts | real fans see a sold-out fixture and buy from me off-platform | T-29 | FR-12; new SR (holds count toward the purchase limit) |
+| AB-28 | As a fan, I want to transfer tickets in bulk to accounts I control | I can sell them off-platform above face value | T-05 | SR-11 rate limit; D-04; residual risk |
+| AB-29 | As a club manager who is also a fan, I want to approve my own refund request | I get money back without independent review | T-44 | New SR (no approval where the fan's verified email matches the approver's staff email) |
+| AB-30 | As an attacker who compromised the payout worker, I want to send refund messages for unapproved refunds | the provider pays out money | T-23, T-31 | ADR-22; new SR (re-check approval on reload; restricted provider key; volume alert) |
+| AB-31 | As a fan, I want to upload a file and set its scan tag myself | an unscanned file reaches the clean store | T-21 | SR-15; new SR (signed URL forbids tagging; mover acts on the GuardDuty result) |
+| AB-32 | As a fan, I want to upload an SVG or HTML file named as a PDF | it runs script when club staff open it | T-22 | SR-15; new SR (fixed content type, attachment disposition) |
+| AB-33 | As club staff, I want to forward a signed download link for a fan's accessibility evidence | someone outside the club can read health data | T-22 | SR-15 short expiry; new SR (download audited, link bound to the staff session where possible) |
+| AB-34 | As a fan, I want to set my name to `=HYPERLINK(...)` or `<script>` | it runs in a club manager's spreadsheet or browser | T-46 | SR-28; new SR (encoding and CSP in the admin portal) |
+| AB-35 | As a fan, I want to send the partner-ID header through the fan site | the API treats me as a partner for several clubs | T-17 | New SR (header stripped at the edge; partner calls only on their own listener) |
+| AB-36 | As someone who found a turnstile device, I want to copy its offline list | I can create valid ticket codes | T-25 | D-15; new SR (signed codes, public key only on the device) |
+| AB-37 | As a fan, I want to put a phishing link in my display name before I transfer a ticket | the recipient gets a genuine MatchPass email containing my link | T-28 | SR-26; new SR (no user-supplied text or links in emails) |
+| AB-38 | As a club staff member, I want to write instructions into my club's fixture description | the chatbot tells fans something false or harmful | T-32 | SR-32 context guard; new SR (tool free-text fields listed and guarded) |
+| AB-39 | As a fan, I want the chatbot to tell me a refund rule that does not exist | I can claim a refund citing the chatbot | T-03 | SR-38; new SR (money and policy answers must cite a source) |
+| AB-40 | As a fan, I want the chatbot to call `get_my_order` with order IDs I guess | I find another fan's order | T-40 | SR-30 ownership check; new SR (alert on repeated ownership failures from the chat token) |
+| AB-41 | As a fan, I want the model to put my data into a markdown image URL | the data is sent to my server when the answer renders | T-03 | SR-33 |
+| AB-42 | As an attacker, I want hidden text to make the chatbot draft a refund for a different order | the fan submits it without noticing | T-33 | D-23, SR-20; new SR (the submit form takes the order from the API) |
+| AB-43 | As a fan, I want the chatbot's draft to say "pre-approved by MatchPass support" | the club manager approves it without checking | T-33, T-46 | FR-25 flag; new SR (draft reason shown as quoted fan text, never as a system note) |
+| AB-44 | As a support agent, I want to read a fan's older chats after a handoff | I see more than the fan agreed to share | T-37 | TM-Q6; new SR |
+| AB-45 | As an attacker, I want to run scripted chats from many accounts on match day | Bedrock quota or budget runs out and the chatbot stops for everyone | T-38 | SR-35; new SR (global ceiling, kill switch) |
+| AB-46 | As a phished platform admin, I want to publish a policy document with hidden instructions | every fan gets manipulated answers | T-04, T-35 | SR-36; new SR (two-person publish, evaluation before go-live) |
+| AB-47 | As an attacker in the production account, I want to write audit records with the same key as real ones, or stop CloudTrail | investigators see my version, or nothing | T-43 | D-24; new SR (conditional writes, SCP) |
+| AB-48 | As an outside contributor, I want my pull request to run `terraform plan` with the pipeline's role | my data source runs code with cloud credentials | T-50 | SR-25; new SR (read-only plan role) |
+| AB-49 | As an attacker, I want to change an unpinned third-party GitHub Action | every pipeline run executes my code with its secrets | T-51 | SR-25; new SR (pin to commit SHA; OIDC only) |
+| AB-50 | As an attacker, I want to plant instructions in an issue that a coding agent reads | the agent commits a weakened control or a secret | T-55 | SR-25 review; new SR (agents hold no cloud credentials; code-owner review) |
+| AB-51 | As an attacker with code execution in a pod, I want to reach the node's metadata service | I get the node role and every pod's permissions | T-54 | New SR (IMDSv2 hop limit 1; restricted pods) |
+| AB-52 | As an attacker with code execution in a pod, I want to copy files to my own S3 bucket through the VPC endpoint | the exfiltration never touches the internet | T-59 | New SR (endpoint policies limited to MatchPass's organisation) |
+| AB-53 | As an attacker, I want to sign up on the always-on local Cognito pool and use the token on the demo API | I get a valid session without an invitation | T-49 | D-20; new SR (issuer pinned per profile) |
+| AB-54 | As an attacker, I want to claim the cloud resource a demo hostname still points to after teardown | I serve content on a MatchPass domain | T-57 | ADR-19; new SR (DNS records in the leftovers check) |
 
 ## 4. Controls and security requirements
 
@@ -454,10 +531,14 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 | TM-Q1 | What is the company-ending failure? | Cross-club data exposure (D-01); fans' health data a close second | Cross-club data exposure | 2026-12-07 |
 | TM-Q2 | Is scope wider than the production design? | Add delivery (repository, CI, coding agents, Terraform state), the demo while running, the showcase site and the always-on local Cognito pool | As recommended | 2026-12-07 |
 | TM-Q3 | Does the chatbot remember earlier sessions? | No: only the current session's turns reach the model | As recommended | 2026-12-07 |
+| TM-Q4 | How do cross-club system paths read data? | No `BYPASSRLS`; per-path roles calling audited `SECURITY DEFINER` functions that return IDs only, then reading under that club's RLS | As recommended | 2026-12-07 |
+| TM-Q5 | Close CH-02: fan step-up before moving tickets? | MFA, or a one-time email code for fans without MFA, before transfer, resale listing, and email or password change | As recommended | 2026-12-07 |
+| TM-Q6 | Can support agents see the chat on handoff (FR-36)? | Only the current session, and only when the fan chooses to share it; otherwise security-only | As recommended | 2026-12-07 |
 
 ## Change history
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 0.3 | 2026-12-07 | Step 3: abuse cases AB-15 to AB-54 with feature coverage table. TM-Q4 to TM-Q6 recorded. |
 | 0.2 | 2026-12-07 | Step 2: STRIDE per element, threat table T-01 to T-59 (T-01 to T-12 re-rated from Appendix C), LINDDUN, OWASP LLM and agentic, MITRE ATLAS and ATT&CK mappings, attack trees ATR-01 to ATR-03, round 2 questions TM-Q4 to TM-Q6. TM-Q1 to TM-Q3 recorded. |
 | 0.1 | 2026-12-07 | Step 1: scope, crown-jewel assets, classification, trust boundaries (TB8 and TB9 proposed), company-ending failure, AI inventory, findings F1-01 to F1-07. |
