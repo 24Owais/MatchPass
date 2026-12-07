@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.0 (draft) |
+| **Version** | 2.1 (draft) |
 | **Status** | Draft for review. Supersedes [docs/hld.md](../../hld.md) v0.4. |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.5; decisions in [adr.md](adr.md) |
@@ -37,6 +37,96 @@ One multi-club website where fans buy, resell and transfer football tickets at f
 ![HLD runtime view](diagrams/05-hld-runtime.png)
 
 Production profile, eu-west-2, two availability zones. Editable source: [05-hld-runtime.drawio](diagrams/05-hld-runtime.drawio).
+
+The same view simplified, as Mermaid (used in the repository README):
+
+```mermaid
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':40,'rankSpacing':60,'curve':'basis'},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#868e96','fontFamily':'Arial, sans-serif','fontSize':'14px'}}}%%
+flowchart LR
+    users([Fans, staff, partners])
+
+    subgraph EDGE["Edge (global)"]
+        r53["Route 53"]
+        cf["CloudFront<br/>fan site, admin portal"]
+        waf["AWS WAF<br/>bot control"]
+        wr["Virtual waiting room"]
+        s3w[("S3 static<br/>front ends")]
+        cog["Cognito<br/>fan and staff pools"]
+    end
+
+    subgraph ACCT["Production account, eu-west-2"]
+        apigw["API Gateway<br/>partner keys"]
+        subgraph TB1["TB1 public subnets"]
+            alb["Application<br/>Load Balancer"]
+            nat["NAT gateways"]
+        end
+        subgraph TB2["TB2 private subnets: EKS"]
+            api["Back-end API<br/>and live updates"]
+            wrk["Outbox relay<br/>and workers"]
+            lam["Lambda: file mover,<br/>email sender"]
+            subgraph TB4["TB4 AI zone"]
+                chat["Chat service<br/>tool gate, guards"]
+            end
+        end
+        subgraph TB3["TB3 isolated subnets"]
+            rds[("RDS PostgreSQL<br/>Multi-AZ, RLS")]
+        end
+        vpce["VPC endpoints"]
+        subgraph REG["Regional services"]
+            s3f[("S3 files<br/>and quarantine")]
+            sqs[("SQS and<br/>dead-letter queues")]
+            sec["KMS, Secrets Manager,<br/>GuardDuty, CloudWatch"]
+            grd["Bedrock Guardrails"]
+            kb[("Knowledge base<br/>and vector store")]
+        end
+    end
+
+    subgraph TB6["TB6 AI model service"]
+        bed["Bedrock Claude<br/>EU inference profile"]
+    end
+
+    subgraph TB7["TB7 log-archive account"]
+        aud[("Audit log<br/>S3 Object Lock")]
+        ct["CloudTrail"]
+    end
+
+    users --> r53 --> cf --> waf --> wr --> alb
+    cf --> s3w
+    users -. sign in .-> cog
+    users -- partner API --> apigw --> alb
+    alb --> api
+    api --> chat
+    api -- SQL, RLS --> rds
+    wrk --> rds
+    api --> vpce
+    wrk --> vpce
+    lam --> vpce
+    chat --> vpce
+    vpce --> s3f
+    vpce --> sqs
+    vpce --> sec
+    vpce --> grd
+    vpce --> kb
+    vpce -- PrivateLink --> bed
+    api -- write only --> aud
+    ct --> aud
+    api --> nat
+
+    classDef svc fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef store fill:#ffffff,stroke:#343a40,color:#212529
+    class r53,cf,waf,wr,cog,apigw,alb,nat,api,wrk,lam,chat,vpce,sec,grd,bed,ct svc
+    class s3w,rds,s3f,sqs,kb,aud store
+    style users fill:#f1f3f5,stroke:#343a40,color:#212529
+    style EDGE fill:#f8f9fa,stroke:#868e96,color:#212529
+    style ACCT fill:#f8f9fa,stroke:#868e96,color:#212529
+    style REG fill:#ffffff,stroke:#868e96,color:#212529
+    style TB1 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style TB2 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style TB3 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style TB4 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style TB6 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style TB7 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+```
 
 | Tier or zone | What runs there | Why |
 | --- | --- | --- |
@@ -158,4 +248,5 @@ NFR-13 sets RPO 15 minutes and RTO 4 hours for production. RDS point-in-time rec
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.1 | 2026-12-07 | Simplified Mermaid version of the runtime view added. |
 | 2.0 | 2026-12-06 | New in architecture v2: runtime view with three subnet tiers, AI zone, VPC endpoints and the log-archive account; component catalogue with decisions and requirement IDs; Lambda, SQS and live updates added; deployment profiles table, production against demo, setting by setting. |
