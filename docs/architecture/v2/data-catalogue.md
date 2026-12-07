@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.1 (draft) |
+| **Version** | 2.2 (draft) |
 | **Status** | Draft for review. Supersedes [docs/data-model.md](../../data-model.md) v0.1 as the list of data entities; the logical model in v1 stays valid and is not redrawn. |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.7 (DR-01 to DR-05, AS-06, Appendix B); [dfd.md](dfd.md) |
@@ -42,7 +42,7 @@
 | REFUND_REQUEST | D1 | Club | Per | `club_id` + RLS | Kept with the order; `raised_by_chatbot` flag kept (FR-25) | Agreed (D-27) |
 | PAYMENT_EVENT (processed webhook IDs) | D1 | Club | Com | `club_id` + RLS | Kept with the order; the ID makes webhooks idempotent (NFR-07) | Agreed (D-27) |
 | Queue token (virtual waiting room) | Waiting-room service | MatchPass | Sec | Fixture in the signed token | Expires when the sale window closes | Agreed (D-27) |
-| Offline validation list | Partner turnstile device | Club | Com | One club and one fixture per list | Replaced every 60 seconds (D-15); discarded after full time | Agreed (D-15) |
+| Offline validation data: public key and revocation list | Partner turnstile device | Club | Com (no valid codes, no private key) | One club and one fixture per list | Revocation list replaced every 60 seconds; offline checks refused when older than 10 minutes (D-37, D-44); discarded after full time | Agreed (D-15, D-37, D-44) |
 
 ## Files
 
@@ -60,7 +60,9 @@
 | Entity | Store | Owner | Class | Club key | Retention | Retention status |
 | --- | --- | --- | --- | --- | --- | --- |
 | CHAT_SESSION | D1 | MatchPass | Per | None; the fan's clubs come from the token at run time | 30 days (`delete_after`) | Agreed (D-27) |
-| Chat transcript (redacted) | D6 | MatchPass | Per | None; tied to the fan | 30 days; readable by MatchPass security staff only (SR-22) | Agreed (D-27) |
+| Chat transcript (redacted) | D6 (S3 bucket, KMS key for personal data, SR-72) | MatchPass | Per | None; tied to the fan | 30 days by lifecycle expiry, expiry audited; readable by MatchPass security staff only (SR-22); never read back into the model (D-32) | Agreed (D-27) |
+| Shared support transcript | D1 (support case) | MatchPass | Per | None; tied to the fan | Only the current session, copied when the fan shares it on handoff; access ends when the case closes (D-35, SR-73) | Agreed (D-35) |
+| Retrieval query (fan's question to embeddings) | Not stored | MatchPass | Per | None | Sent to the eu-west-2 embedding model only; never logged (SR-75) | Agreed (SR-75) |
 | Scoped chat token | Memory of the chat service only | MatchPass | Sec | Fan and clubs inside the signed token | 15 minutes; never stored or logged (SR-37) | Agreed (ADR-05, SR-19, SR-37) |
 | Knowledge-base source document | D7s | MatchPass (Club for club-specific policies) | Pub once published; Com while draft | Metadata: club, audience, status (SR-31) | Current version plus previous versions under S3 versioning for 2 years | Agreed (D-27) |
 | Knowledge-base chunk and embedding | D7 | MatchPass | Pub | Metadata: club, audience, status (SR-31) | Rebuilt on every ingestion; deleted when the source document is withdrawn | Agreed (D-27) |
@@ -71,13 +73,15 @@
 
 | Entity | Store | Owner | Class | Club key | Retention | Retention status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Audit record | D4 | MatchPass | Sec (may hold Per, DR-05) | `club_id` field on every record (FR-37) | Object Lock compliance mode: 2 years in production, 1 day in demo (D-21) | Agreed (D-21, D-27) |
+| Audit record | D4 | MatchPass | Sec (IDs, action types and results only; no amounts or personal content, D-42) | `club_id` field on every record (FR-37) | Object Lock compliance mode: 2 years in production, 1 day in demo (D-21) | Agreed (D-21, D-27) |
 | CloudTrail organisation trail | Log-archive account (D-24) | MatchPass | Sec | None | 2 years, Object Lock | Agreed (D-27) |
 | Application and access logs | CloudWatch Logs | MatchPass | Sec (no tokens or card data, SR-37) | `club_id` field where known | 90 days, then expired | Agreed (D-27) |
 | Outbox event | D3 | Club | Com | `club_id` + RLS | Relayed rows deleted after 7 days; unrelayed rows never deleted | Agreed (D-27) |
 | Queue message | D8 | Club | Com (IDs only, ADR-22) | Club ID in the message; consumers reload under RLS | 4 days in the queue; 14 days in the dead-letter queue | Agreed (D-27) |
 | Database credentials, signing keys, webhook secret | D5 | MatchPass | Sec | None | Rotated; Secrets Manager recovery window 30 days in production, 7 days in demo (hld.md, deployment profiles) | Agreed (SR-29 allows recovery periods to differ) |
 | KMS keys | D5 | MatchPass | Sec | None | Deletion window 30 days in production, 7 days in demo | Agreed (SR-29) |
+| Ticket-signing and chat-token signing keys | D5 (KMS asymmetric) | MatchPass | Sec | None | Rotated under the SR-96 procedure; public ticket key distributed to turnstiles | Agreed (D-37, SR-63) |
+| Kill switch flags | AWS AppConfig | MatchPass | Sec | None | Current value only; every change audited (SR-69) | Agreed (SR-69) |
 | Terraform state | State bucket per profile account (D-19) | MatchPass | Sec | None | Versioned; previous versions kept 90 days | Agreed (D-27) |
 | Database backups and snapshots | RDS automated backups | MatchPass | As the source data | As the source data | 35 days of automated backups in production (NFR-13); none kept after demo teardown | Agreed (D-27) |
 
@@ -109,5 +113,6 @@ Answered: Owais approved all nine as proposed on 2026-12-07 (D-27). The table is
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2 | 2026-12-07 | Threat model v1 hand-backs: D6 store named; offline validation data replaced by public key and revocation list; shared support transcript, retrieval query, signing keys and kill switch flags added; audit records IDs only. |
 | 2.1 | 2026-12-07 | RQ-01 to RQ-09 approved (D-27); retention status set to Agreed; audit records keep the fan's ID after account deletion (D-29). |
 | 2.0 | 2026-12-06 | New in architecture v2. Adds owner, classification, club key and retention for every entity, including the new AI, queue, outbox and log-archive entities. Retention questions RQ-01 to RQ-09 raised. |
