@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.1 (draft, in progress) |
-| **Status** | Step 1 of 10 drafted: scope, assets, trust boundaries, AI inventory. Steps 2 to 10 follow after Owais answers each question round. |
+| **Version** | 0.2 (draft, in progress) |
+| **Status** | Steps 1 and 2 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees). Steps 3 to 10 follow after Owais answers each question round. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -82,8 +82,8 @@ The model covers the production design (D-18: designed for production, deployed 
 | Data stores, keys and secrets | D1 to D8, KMS, Secrets Manager |
 | Log-archive account: audit log and CloudTrail | D4, TB7 (D-24) |
 | AWS accounts, IAM, network, EKS, Lambda, edge (CloudFront, WAF, waiting room, Route 53) | HLD runtime view |
-| Delivery: GitHub repository, CI pipeline, ECR, Terraform and its state, coding agents | Not drawn in the DFDs; see finding F1-03 |
-| Demo profile while it runs; the always-on showcase site and the always-on local Cognito pool (D-20) | Internet-facing outside production; see finding F1-04 |
+| Delivery: GitHub repository, CI pipeline, ECR, Terraform and its state, coding agents | Not drawn in the DFDs; see finding F1-03. Scope confirmed by Owais (TM-Q2) |
+| Demo profile while it runs; the always-on showcase site and the always-on local Cognito pool (D-20) | Internet-facing outside production; see finding F1-04. Scope confirmed by Owais (TM-Q2) |
 
 | Out of scope | Why | What stays in scope |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ TB0 to TB7 are taken from [dfd.md](../architecture/v2/dfd.md) and the 27 crossin
 
 ### 1.5 Company-ending failure
 
-**Proposed:** one club sees or changes another club's data (A-01, D-01). The risk appetite already says success on price never counts if isolation fails, and every club's trust in a shared platform depends on it. Exposure of fans' special-category data (A-03, D-02) is ranked a close second because it is the most harmful single breach for fans, but it would damage MatchPass rather than end the multi-club model. Confirm in question round 1.
+**Decided (Owais, 2026-12-07, TM-Q1):** one club sees or changes another club's data (A-01, D-01). The risk appetite already says success on price never counts if isolation fails, and every club's trust in a shared platform depends on it. Exposure of fans' special-category data (A-03, D-02) is ranked a close second because it is the most harmful single breach for fans, but it would damage MatchPass rather than end the multi-club model.
 
 ### 1.6 AI inventory
 
@@ -151,7 +151,7 @@ TB0 to TB7 are taken from [dfd.md](../architecture/v2/dfd.md) and the 27 crossin
 | AI-04 | Knowledge base and vector store | Bedrock Knowledge Bases, eu-west-2; S3 Vectors or OpenSearch Serverless (ADR-27, Proposed) | Retrieve policy chunks filtered by club, audience and status | Filter built server-side from the token (SR-31) | Chunks with metadata | Ingestion pipeline in Terraform | None |
 | AI-05 | Knowledge-base source documents | D7s bucket; published by platform admins after review (SR-36, X-09) | The only document corpus the chatbot reads | Policy documents (MatchPass-wide and club-specific) | Ingested chunks | S3 versioning, 2 years (D-27) | None; human publishing step |
 | AI-06 | Tools (5) | Back-end API GET routes in P5, called with the scoped 15-minute token (SR-19, SR-30) | `list_my_orders`, `get_my_order`, `get_refund_status`, `search_policy`, `get_public_fixture` | Strict-schema arguments; no fan or club field | The fan's own records under ownership check and RLS | Tool schemas in the chat service code | Read-only; every write route refuses the scoped token |
-| AI-07 | Memory | CHAT_SESSION (D1) and redacted transcripts (D6), 30 days (D-27); in-context turns limited per conversation (SR-35) | Continue a conversation; support and security review | Redacted transcript | Context for later turns | Not applicable | Whether earlier sessions are fed back into the model is not stated: question round 1 |
+| AI-07 | Memory | CHAT_SESSION (D1) and redacted transcripts (D6), 30 days (D-27); in-context turns limited per conversation (SR-35) | Continue a conversation; support and security review | Redacted transcript | Context for later turns | Not applicable | No memory across sessions (TM-Q3): only the current session's turns reach the model; stored transcripts are for support and security review only |
 | AI-08 | Chat service (orchestrator) | MatchPass code on EKS, own namespace and IAM role (ADR-26) | Token check, guards, retrieval filter, tool gate, refusal path, audit | Fan message and scoped token from P5 | Plain-text answer stream (P8), audit events (D4) | Image signed (ADR-18) | Deterministic code; the control point for every AI rule |
 | AI-09 | Refund drafting | Chat UI, submitted by the fan through F6 with the fan's own session (D-23) | Fan raises a refund request from a draft | Model-drafted summary | Refund request flagged as chatbot-raised (FR-25); a club manager approves (D-03) | Not applicable | Human in the loop twice: the fan submits, a manager approves |
 | AI-10 | Coding agents used to build MatchPass | AI coding assistants with access to the GitHub repository (this document is written by one) | Write code, documents and infrastructure | Repository content, issue and PR text | Commits and pull requests | Not applicable | Opens branches and PRs; merges need a human review; must hold no production or cloud credentials (baseline, step 5) |
@@ -168,14 +168,246 @@ These are observations from reading the documents. Each becomes a threat, a chal
 | F1-01 | The fan's question is sent to Titan embeddings at retrieval (C5), but C5 is classified Pub. The question can hold personal data. | dfd.md Level 2 AI, flow C5; trust-boundaries.md X-03 | Step 2 (LINDDUN), step 10 (reclassify C5 as Per) |
 | F1-02 | The technology for D6 chat history is not named, so its encryption, access policy and deletion cannot be checked. | hld.md component catalogue; data-catalogue.md "Chat transcript" | Step 6 challenge, step 10 hand-back |
 | F1-03 | The delivery path (repository, CI runners, coding agents, ECR, Terraform state) is not drawn as a trust boundary, yet it can change every control. | dfd.md, hld.md; ADR-18 | Step 2 (ATT&CK), TB8 hand-back |
-| F1-04 | The local profile's Cognito pool and the showcase site are always on and internet-facing, outside the production account. | D-20, D-18 | Step 2, TB9 hand-back; scope confirmed in round 1 |
+| F1-04 | The local profile's Cognito pool and the showcase site are always on and internet-facing, outside the production account. | D-20, D-18 | Step 2, TB9 hand-back; in scope (TM-Q2) |
 | F1-05 | Model inference leaves eu-west-2 for other EU regions. This is a deliberate decision (D-25) that conflicts with the baseline "no cross-region inference". | D-25, ADR-28, NFR-11 | Step 5 deviation for Owais's decision |
 | F1-06 | Whether earlier chat sessions are fed back to the model is not stated. Cross-session memory would let a stored injection persist (agentic memory poisoning). | data-catalogue.md CHAT_SESSION; ADR-26 | Question round 1 |
 | F1-07 | ADR-27 (vector store) is still Proposed; the SR-31 metadata filter must be proven on whichever store is chosen. | adr.md ADR-27; GQ-02 | Step 7 test plan |
 
 ## 2. Threat model
 
-Pending (step 2).
+Worked from the DFDs (Level 0, Level 1, Level 2 AI, Level 2 payment), the 27 boundary crossings X-01 to X-27, and the proposed boundaries TB8 and TB9. Ratings describe the design **as documented today**, with controls Designed but not yet proven; they drop only when the step 7 tests pass.
+
+References used: STRIDE; LINDDUN (Linking, Identifying, Non-repudiation, Detecting, Data disclosure, Unawareness, Non-compliance); OWASP Top 10 for LLM Applications 2025 (LLM01 to LLM10); OWASP Top 10 for Agentic Applications 2026 (ASI01 to ASI10); MITRE ATLAS (technique IDs as in the security review, data release 5.6.0, plus AML.T0080 AI Agent Context Poisoning); MITRE ATT&CK Enterprise (Cloud and Containers matrices); OWASP API Security Top 10 2023 (API1 to API10).
+
+### 2.1 STRIDE per element
+
+Threat IDs in each cell point to section 2.2. A dash means no credible threat of that type beyond those already listed for a neighbouring element.
+
+| Element | S | T | R | I | D | E |
+| --- | --- | --- | --- | --- | --- | --- |
+| E1 Fan | T-06, T-28 | - | T-44 | - | - | - |
+| E2 Staff | T-07 | - | T-44 | - | - | T-14 |
+| E3 Partner | T-08, T-17 | - | - | T-25 | - | T-17 |
+| E4 Payment provider | T-31 | T-31 | - | - | - | - |
+| E6 Bedrock models (TB6) | - | T-39 | - | T-41 | T-38 | - |
+| P1 Fan front end, P2 Admin portal | T-18 | T-46 | - | T-19 | T-05, T-29 | - |
+| P3 Partner API | T-17 | - | - | T-25 | T-30 | T-17 |
+| P4a, P4b Cognito pools | T-15, T-49 | T-14 | - | T-27 | T-05 | T-14 |
+| P5 Back-end API | T-15 | T-09, T-29 | T-44 | T-01, T-02, T-13, T-19 | T-29, T-30 | T-01, T-13, T-16 |
+| P6 Chat service and guards (TB4) | T-34 | T-33, T-35 | T-44 | T-03, T-32, T-36, T-37 | T-38 | T-34, T-40 |
+| P7 Scan and file mover | - | T-21 | - | - | - | T-21 |
+| P8 Live updates | T-20 | - | - | T-20 | T-30 | - |
+| P9 Outbox relay and workers, P10 Email sender | - | T-23 | - | T-13, T-24 | - | T-13, T-31 |
+| P11 KB ingestion | - | T-35 | - | - | - | - |
+| D1 RDS (RLS) | - | T-26 | - | T-01, T-13, T-16 | - | T-13 |
+| D2q, D2 File store | - | T-21 | - | T-12, T-22 | - | - |
+| D4 Audit log (TB7) | - | T-10, T-43 | T-43 | T-45 | T-43 | - |
+| D5 Secrets Manager and KMS | - | - | - | T-11, T-52 | - | - |
+| D6 Chat history | - | - | - | T-37 | - | - |
+| D7, D7s Knowledge base | - | T-04, T-35 | - | T-36 | - | - |
+| D8 SQS, D3 Outbox | - | T-23 | - | T-24 | - | - |
+| Edge: CloudFront, WAF, waiting room | - | - | - | T-19 | T-05, T-29, T-30 | T-18 |
+| EKS cluster and nodes | - | T-53 | - | - | - | T-53, T-54 |
+| TB8 Delivery (repo, CI, ECR, state, coding agents) | T-55 | T-50, T-51, T-56 | - | T-11, T-52 | - | T-50, T-51 |
+| TB9 Other profiles (demo, showcase, local pool) | T-49 | T-57 | - | - | - | T-49 |
+| AWS control plane (IAM, accounts, VPC endpoints) | T-58 | T-43 | T-43 | T-12, T-59 | - | T-58 |
+
+### 2.2 Threat table
+
+T-01 to T-12 are the Confluence threats T1 to T12 re-rated against the v2 design. T-13 onwards are new.
+
+| ID | Threat | Element or crossing | Category | Technique reference | L | I | Rating | Existing controls (status) | Gap found |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T-01 | Club staff change a club ID in a URL, body or query and read or change another club's records | P5, D1; X-21, X-22 | I, E | OWASP API1 BOLA; ATT&CK T1190 | 2 | 4 | Critical | SR-01 to SR-03, four isolation checks, cross-club suite NFR-01 (Designed) | Isolation suite not yet written; see T-13 and T-16 for paths that bypass the four checks |
+| T-02 | Fan changes an order, ticket, listing, refund or file ID and reads another fan's record | P5; X-21 | I | OWASP API1 BOLA | 2 | 3 | High | SR-04 ownership check, unguessable IDs (Designed) | Fan-context RLS is not defined: ADR-02 keys RLS on `app.club_id`, but fans span clubs (see T-16) |
+| T-03 | Direct prompt injection makes the chatbot reveal another fan's or another club's data | P6; X-01, X-04 | I, E | LLM01, LLM02; ASI01; AML.T0051, AML.T0054, AML.T0057 | 3 | 4 | Critical | SR-19, SR-30 to SR-33; read-only tools with ownership check and RLS (Designed) | Controls are deterministic and sound on paper; none proven. Rated Critical until the SR-39 suite passes |
+| T-04 | Poisoned document: hidden instructions in a knowledge-base document or an upload alter answers or actions | D7s, D7, P11; X-09, X-10 | T | LLM04, LLM01 (indirect); ASI06; AML.T0070, AML.T0071, AML.T0066 | 2 | 3 | High | SR-36 admin-only publishing after review, ApplyGuardrail before ingestion, context guard SR-32; uploads never reach the chatbot (SP-07) (Designed) | "After review" names no second reviewer; publishing happens at runtime, so the CI evaluation suite (SR-39) never sees the new document (see T-35) |
+| T-05 | Bots buy hundreds of tickets at sale opening | Edge, P5; X-13 | D, E (business logic) | OWASP API6 Unrestricted access to sensitive business flows; ATT&CK T1499 | 3 | 3 | Critical | SR-13 WAF bot control, waiting room ADR-09, purchase limits FR-13 (Designed) | Waiting-room product not chosen (GQ-11); purchase limit AS-04 still Open; see T-29 for seat-hold starvation |
+| T-06 | Credential stuffing takes over fan accounts, then transfers or resells their tickets | P4a, P5; X-14 | S | ATT&CK T1110.004, T1078 | 3 | 3 | Critical | SR-05 rate limits and breached-password check; fan MFA optional (Designed) | CH-02 step-up before transfer, resale or email change is still Open: no requirement stops a stolen session moving tickets |
+| T-07 | Phished staff credentials and TOTP code (adversary-in-the-middle) give a live staff session | P4b, P2; X-14 | S | ATT&CK T1566, T1557, T1539 | 2 | 4 | Critical | SR-06 TOTP (D-17), SR-07 short sessions and step-up, SR-24 alerts (Designed) | TOTP is phishable in real time; residual risk recorded in CH-01. Session cookie not bound to device |
+| T-08 | A partner API key leaks (public repo, device) | P3; X-15 | S | ATT&CK T1552.001; OWASP API2 | 2 | 2 | Medium | SR-16 to SR-18 read-only, contracted clubs, hashed keys, rate limits (Designed) | No IP allow-list or mTLS option for turnstile partners |
+| T-09 | Resale or checkout price is tampered in the request | P5; X-21 | T | OWASP API6; ASVS V11.1 | 2 | 4 | Critical | SR-09, SR-10, price from the database (Designed) | Face value definition AS-09 still Open, so the cap has no fixed reference yet |
+| T-10 | Attacker deletes or edits audit records to hide their tracks | D4; X-26 | T, R | ATT&CK T1485, T1070 | 1 | 4 | High | Object Lock compliance in a separate account (D-09, D-21, D-24) (Designed) | Delete is prevented, but overwrite-by-new-version and forged records are not: see T-43 |
+| T-11 | Secrets in code, container images or Terraform state | TB8, D5 | I | ATT&CK T1552.001, T1552.004 | 2 | 3 | High | SR-23, SR-25 secret scanning, encrypted state (Designed) | Terraform state holds any secret Terraform generates (for example an RDS master password) unless RDS-managed passwords are required; state access not scoped |
+| T-12 | Cloud misconfiguration exposes a bucket of ID documents or accessibility evidence | D2, AWS control plane | I | ATT&CK T1530 | 2 | 4 | Critical | S3 Block Public Access, IaC scanning, endpoint-only bucket policies (Designed) | No account-level Block Public Access or SCP named; no AWS Config rule named for it |
+| T-13 | **Cross-club system paths bypass RLS.** The outbox relay, payment webhook receiver (order to club lookup), retention jobs, success-metric reports and partner calls for several contracted clubs all need to read across clubs. If they run under a role with `BYPASSRLS` or a policy that allows all clubs when `app.club_id` is unset, one bug in those paths exposes every club | P5, P9, D1; X-22, X-25 | I, E | OWASP API1, API5; ATT&CK T1078.004 | 2 | 4 | Critical | ADR-02 says the app role has no `BYPASSRLS`; ADR-22 says consumers reload under RLS (Designed) | The design does not say how these cross-club readers work. This is the most likely real-world path to the company-ending failure. Question round 2 |
+| T-14 | **Staff edit their own club or role claim.** Cognito custom attributes are writable by the user through the app client unless write permissions exclude them; a staff member calls UpdateUserAttributes to change `custom:club_id` or `custom:role` | P4b; X-14 | E, T | ATT&CK T1098; OWASP API3 Broken object property level authorisation | 2 | 4 | Critical | FR-05 "nobody assigns themselves a role" (requirement only) | No requirement on where role and club claims come from or who may write them |
+| T-15 | **Token confusion.** The API accepts a fan token on a staff route, an ID token instead of an access token, a token from another profile's pool (for example the always-on local pool), or the scoped chat token on a non-allow-listed route | P5; X-21, X-01 | S, E | OWASP API2; ATT&CK T1550.001 | 2 | 4 | Critical | FR-04, SR-19, SR-30 (Designed) | No requirement fixes issuer, audience, `token_use` and route group per token type |
+| T-16 | **Session state leaks between requests.** `app.club_id` (or a fan context) set with `SET` instead of `SET LOCAL` survives on a pooled connection, so the next request runs as the previous club or fan | D1; X-22 | I | CWE-488; OWASP API1 | 2 | 4 | Critical | ADR-02 "set per request" (Designed) | Transaction scoping and pool reset not specified or tested |
+| T-17 | **Partner identity header spoofed.** P5 trusts a partner-ID header added by API Gateway; a request reaching the ALB through CloudFront or directly carries the same header | P3, P5; X-15, X-21 | S, E | OWASP API2, API8; ATT&CK T1190 | 2 | 3 | High | SR-16 (Designed) | Header stripping at CloudFront and the ALB, and a dedicated listener or signed context for partner calls, are not specified |
+| T-18 | **Edge bypass.** The ALB is reached directly, skipping CloudFront, WAF bot control and the waiting room | Edge, ALB; X-13 | E, D | ATT&CK T1190 | 2 | 3 | High | ADR-03 WAF on CloudFront and the ALB (Designed) | No origin restriction (CloudFront prefix list and origin secret header) named |
+| T-19 | **Cached personal data.** CloudFront caches an authenticated API or SSE response, or web cache deception stores one fan's page under a static-looking path | Edge, P1, P8; X-13, X-21 | I | OWASP API8; CWE-524 | 2 | 3 | High | None stated | No `Cache-Control: no-store` and cache-key rule for authenticated paths |
+| T-20 | **Live-update stream hijack.** A fan subscribes to another fan's SSE stream (chat answers, order status) by guessing or reusing a chat or stream ID | P8; X-06 | S, I | OWASP API1 | 1 | 3 | Medium | Stream bound to the fan's session (ADR-24) (Designed) | Binding check not in any requirement or test |
+| T-21 | **Scan verdict spoofed.** The fan's signed PUT sets object tags, or the file mover acts on a tag event rather than the GuardDuty result, so an unscanned or infected file reaches the clean store | D2q, P7; X-16, X-24 | T, E | ATT&CK T1204.002, T1105 | 2 | 3 | High | ADR-16, SR-15 (Designed) | Signed URL conditions and bucket policy on tagging not specified |
+| T-22 | **Active content in uploads.** A PDF or SVG with script, or a file served with a sniffable content type, runs in a staff browser when opened from a signed link; a downloaded file leaves MatchPass on a staff device | D2, E2; X-20 | I, E | CWE-79; ATT&CK T1204.002 | 2 | 3 | High | SR-15 type checks (Designed) | No rule for response headers (`Content-Disposition: attachment`, fixed content type, `nosniff`) on signed links |
+| T-23 | **Forged or replayed queue messages.** A compromised workload sends a payout or reissue message for an unapproved refund or another club's ticket | D8, P9; X-25 | T, E | ATT&CK T1565.001 | 1 | 4 | High | IDs only, reload under RLS, idempotency (ADR-22) (Designed) | Workers must re-check state (refund approved, ticket valid) on reload; not written as a requirement |
+| T-24 | **Email sender contradiction.** ADR-20 says Lambda never connects to RDS and ADR-22 says messages carry IDs only, so the email sender cannot get the address or content without one of them changing; the likely fix puts personal data in SQS | P10, D8; X-25 | I | LINDDUN Data disclosure | 2 | 2 | Medium | None | Design gap; hand-back |
+| T-25 | **Offline list forgery.** A leaked offline validation list lets an attacker produce valid codes; rotating codes (SR-12) need a secret on the turnstile to validate offline | E3 device; L0-8 | I, S | ATT&CK T1552 | 2 | 3 | High | D-15 60-second refresh, new code per transfer (Designed) | SR-12 and D-15 conflict unless codes are signed and verified with a public key on the device |
+| T-26 | **Unreleased prices leak** through the public fixture route, search, the `get_public_fixture` chat tool or an error message | P5, D1, P6 | I | OWASP API3 | 2 | 3 | High | FIXTURE classed Com before release (data catalogue) | No requirement that every public route filters on released status |
+| T-27 | **Account enumeration** through sign-up, password reset, or ticket transfer by email ("this fan does not exist") | P4a, P5 | I | LINDDUN Identifying; OWASP API3 | 3 | 2 | High | SR-05 covers login and reset only (Designed) | Transfer recipient lookup not covered |
+| T-28 | **Content spoofing in MatchPass emails.** A fan-chosen display name or message in a transfer or resale notice carries a phishing link inside a genuine, DKIM-signed MatchPass email | P10, E5; X-19 | S | CWE-74; ATT&CK T1566.002 | 2 | 2 | Medium | SR-26 domain authentication (Designed) | No rule against user-supplied text and links in emails |
+| T-29 | **Seat-hold starvation.** Many accounts hold seats for 10 minutes each, repeatedly, so real fans see a sold-out fixture | P5, D1a; L2-2 | D | OWASP API6 | 3 | 3 | Critical | FR-12 hold expiry, waiting room (Designed) | Holds do not count toward the purchase limit; no limit on holds per account |
+| T-30 | **Match-day denial of service** on checkout, SSE connections or ticket validation | Edge, P3, P5, P8 | D | ATT&CK T1498, T1499 | 2 | 3 | High | WAF, waiting room, usage plans; NFR-02 99.9% (Designed) | No DDoS response plan; SSE connection limits not set (GQ-16) |
+| T-31 | **Payment path abuse.** Webhook replay outside the timestamp window, or a compromised payout worker using an unrestricted provider key to refund many payments | E4, P9; X-17, X-18 | S, T, E | ATT&CK T1565.003 | 1 | 4 | High | SR-14, idempotency, payouts only for approved refunds (Designed) | Provider key scope (refund-only restricted key), refund volume alert and daily reconciliation not specified |
+| T-32 | **Indirect injection through tool results.** Club-written fixture text or fan-written refund reasons returned by a tool carry instructions to the model | P6, P5; X-04, C12 | T, I | LLM01; ASI01; AML.T0051 | 2 | 3 | High | Context guard on tool results SR-32 (Designed) | Which tool fields are free text written by another party is not listed |
+| T-33 | **Refund draft manipulation.** Injected text makes the model draft a refund for a different order of the same fan, or include wording that pressures the approving manager ("pre-approved by support"); if the chat UI builds the Request refund button from model text, the draft can carry attacker-chosen fields | P6, P1, P2; C13, F6 | T, E | LLM05, LLM06; ASI09 Human-agent trust exploitation; AML.T0053 | 2 | 3 | High | D-23 the fan submits, D-03 a manager approves, SR-20 one per order (Designed) | The button must take the order from the API, not from model text; the reason text must be encoded in the admin portal (see T-46) |
+| T-34 | **Compromised chat service** (dependency or container exploit) uses live scoped tokens of every active fan, calls Retrieve without the filter, and invokes models for cost | P6; X-01 to X-05 | E, I | ATT&CK T1190, T1528; ASI03 Identity and privilege abuse; ASI04 | 1 | 3 | Medium | 15-minute read-only token, own namespace and IAM role (Designed) | Network policy for the chat namespace not specified; token not bound to the chat session |
+| T-35 | **Knowledge-base change skips the AI evaluation suite.** Documents are published at runtime by an admin, so a poisoned or wrong policy goes live without the SR-39 tests that guard code changes | D7s, P11; X-09, X-10 | T | LLM04; ASI06; AML.T0071 | 2 | 3 | High | SR-36 review, ApplyGuardrail (Designed) | No two-person rule, no evaluation run against a staging index before publishing |
+| T-36 | **Retrieval filter weakness.** The vector store (ADR-27, still Proposed) does not enforce the metadata filter as expected, or draft club documents are ingested and only filtered by status | D7, P6; X-03, X-12 | I | LLM08; AML.T0070 | 1 | 2 | Low | SR-31, only the published prefix ingested (Designed) | Proof depends on the store chosen (F1-07) |
+| T-37 | **Chat transcript exposure.** D6 technology, encryption and access policy are unnamed (F1-02); redaction misses personal data that is not a card number (health details typed by a fan) | D6; X-08 | I | LLM02; LINDDUN Data disclosure | 2 | 3 | High | SR-22 redaction, security staff only (Designed) | Health data typed into chat is special-category and not covered by SR-22 |
+| T-38 | **Runaway cost or quota exhaustion.** Scripted chats from many free fan accounts stay under per-fan limits but exhaust the Bedrock quota or budget on match day | P6, E6; X-02 | D | LLM10; ASI08 Cascading failures; AML.T0034, AML.T0029; ATT&CK T1496.004 | 3 | 2 | High | SR-35 per-fan limits, spend alarm (Designed) | No global ceiling or automatic cut-off; an alarm alone does not stop spend. No kill switch defined |
+| T-39 | **Model or guardrail silently changes.** A new model version, guardrail version or system prompt reaches production without re-running the evaluation suite | E6, P6; X-02 | T | LLM03; ASI04 Agentic supply chain; AML.T0010 | 1 | 3 | Medium | SR-36 pinned IDs, SR-32 pinned guardrail (Designed) | SR-39 does not say it runs on model, guardrail or prompt changes, not only code changes |
+| T-40 | **Excessive tool use.** The model loops on tools, passes guessed order IDs, or is steered to call tools to probe another fan's orders | P6, P5; X-04 | E, D | LLM06; ASI02 Tool misuse; AML.T0053, AML.T0086 | 2 | 2 | Medium | Strict schema, ownership check, tool calls per turn SR-35 (Designed) | Repeated ownership failures from the chat token are not an alert trigger |
+| T-41 | **Prompts processed outside eu-west-2.** Fan messages and tool results are processed in other EU regions (D-25); the fan is not told | E6; X-02 | I | LINDDUN Data disclosure, Unawareness, Non-compliance | 3 | 2 | High | EU profile only, global denied by IAM, invocation logging off (Designed) | Conflicts with the baseline; deviation for Owais in step 5. No privacy notice requirement |
+| T-42 | **Social engineering by the chatbot.** Injected context makes the model tell the fan to transfer a ticket, pay outside MatchPass or share a code; no tool is needed | P6, E1; C14 | T | ASI09; LLM05; AML.T0048 | 2 | 3 | High | Plain text, MatchPass links only (SR-33) (Designed) | No denied-topic rule for instructions to move tickets, money or credentials |
+| T-43 | **Audit log forged or shadowed.** Production's write-only role can write false records, or overwrite a key so the latest version hides the original; if the audit write fails, the action may still complete unaudited; an attacker in production stops CloudTrail | D4; X-07, X-26 | T, R | ATT&CK T1562.008, T1565.001 | 2 | 3 | High | Object Lock compliance, separate account (Designed) | No unique-key or conditional-write rule, no hash chain, no fail-closed rule for audit writes, no SCP denying trail changes |
+| T-44 | **Repudiation of sensitive actions.** A manager denies approving a refund, a fan denies submitting a chatbot draft, a platform admin denies publishing a policy | P5, D4 | R | ASVS V7 | 2 | 2 | Medium | FR-37 audit every action, SR-07 step-up (Designed) | Audit record fields for step-up and the chatbot-draft link not specified |
+| T-45 | **Personal data in logs and errors.** Names, emails or health details reach CloudWatch, error responses or audit records; stack traces reveal SQL or IDs | P5, D4, CloudWatch | I | LINDDUN Data disclosure; CWE-209 | 2 | 2 | Medium | SP-09, SR-37 (Designed) | No log schema or automated log check beyond tokens and card numbers |
+| T-46 | **Stored script in the admin portal.** A fan's name, refund reason or chatbot-drafted text renders as HTML in a club manager's browser and acts with their session | P2; F7 | T, E | CWE-79; LLM05 | 2 | 3 | High | SR-28 covers CSV only | No output-encoding and CSP requirement for the admin portal |
+| T-47 | **Linking a fan across clubs.** Two clubs compare exports, or one club infers a fan's other-club activity from shared fan IDs, accessibility evidence reuse or transfer records | D1, D2; F19 | I | LINDDUN Linking, Detecting | 1 | 2 | Low | FR-08, FR-09 (Designed) | Fan ID shown to clubs is the same platform-wide; a per-club pseudonymous ID is not required |
+| T-48 | **Special-category processing without its legal basis and DPIA.** Accessibility evidence (health) and chat that may contain health details need a UK GDPR Article 9 condition and a data protection impact assessment | D2, D6 | Non-compliance | LINDDUN Non-compliance | 2 | 2 | Medium | None | No DPIA or privacy notice requirement (simulated data today; required before real use) |
+| T-49 | **Always-on local Cognito pool abused.** Self sign-up on the local pool, or its tokens accepted by the demo API, gives an attacker valid tokens | TB9, P4 | S, E | ATT&CK T1078, T1550.001 | 2 | 2 | Medium | D-20, SR-29 (Designed) | Issuer pinning per profile and local pool sign-up settings not specified |
+| T-50 | **Malicious Terraform runs on a pull request.** `terraform plan` with a cloud role executes code from the PR (external data sources, providers), reading secrets or changing resources | TB8 | E | ATT&CK T1195.002, T1059 | 2 | 4 | Critical | SR-25 scans (Designed) | No rule separating a read-only plan role for PRs from an apply role limited to main with approval |
+| T-51 | **CI workflow compromise.** An unpinned third-party action, `pull_request_target` misuse, or a leaked long-lived key gives an attacker the pipeline's cloud access | TB8 | E, T | ATT&CK T1195.002, T1078.004 | 2 | 4 | Critical | SR-25, ADR-18 (Designed) | OIDC federation, actions pinned to commit SHA, and environment protection not required |
+| T-52 | **Over-privileged workload or human IAM.** A pod, Lambda or CI role holds wildcard permissions, `kms:Decrypt` on every key, or `secretsmanager:GetSecretValue` on every secret | D5, AWS control plane | E, I | ATT&CK T1078.004, T1552.005 | 2 | 3 | High | "Least privilege per secret" (ADR-15) (Designed) | No IAM policy review gate or Access Analyzer check named |
+| T-53 | **Unsigned or unverified image runs.** Images are signed (ADR-18) but nothing verifies the signature at admission, so a pushed or replaced image runs | EKS, ECR; TB8 | T, E | ATT&CK T1525, T1610, T1204.003 | 2 | 3 | High | Image signing (Designed) | Admission policy that rejects unsigned images not specified |
+| T-54 | **Container escape or node credential theft.** A pod reaches the node's instance metadata or runs privileged, then uses the node role or other pods' credentials | EKS | E | ATT&CK T1611, T1552.005, T1613 | 1 | 3 | Medium | Pod Identity per workload (ADR-23) (Designed) | IMDSv2 hop limit, pod security standard "restricted", private EKS API endpoint not specified |
+| T-55 | **Coding agent misuse.** A prompt-injected or careless coding agent commits a backdoor, a weakened control or a secret; or it holds cloud credentials | TB8, AI-10 | S, T | ASI01, ASI04; ATT&CK T1195.002 | 2 | 3 | High | Reviewed PRs, no direct push to main (SR-25) (Designed) | No rule that coding agents hold no cloud or production credentials and cannot approve their own PRs |
+| T-56 | **Dependency or base-image compromise** in the API, chat service or Lambda functions | TB8 | T | ATT&CK T1195.001; NIST SSDF PW.4 | 2 | 3 | High | Dependency and container scans (Designed) | No SBOM or lockfile-pinning requirement |
+| T-57 | **Dangling DNS after demo teardown.** Route 53 records for demo hostnames outlive the CloudFront, ALB or S3 resources they point to, and someone claims the target | TB9, Route 53 | T, S | ATT&CK T1584.001 | 2 | 2 | Medium | Leftovers check (ADR-19) (Designed) | Leftovers check does not cover DNS records in other accounts or zones |
+| T-58 | **Cloud account takeover.** Root user, an over-privileged human role or a missing SCP lets one compromised identity disable guardrails across accounts | AWS control plane | E | ATT&CK T1078.004, T1098.001 | 1 | 4 | High | Separate accounts (D-19) (Designed) | No organisation SCPs, root MFA or break-glass procedure specified |
+| T-59 | **Data exfiltration through VPC endpoints or NAT.** A compromised workload copies data to an attacker's S3 bucket through the S3 endpoint, or out through open NAT egress | AWS control plane, TB2 | I | ATT&CK T1537, T1048 | 2 | 3 | High | VPC endpoints (ADR-13) (Designed) | Endpoint policies limited to MatchPass's organisation and egress allow-list not specified |
+
+**Rating summary.** 14 Critical, 30 High, 13 Medium, 2 Low (59 threats). T-10, T-23, T-31 and T-58 score Medium on likelihood times impact but are raised to High by the zero-appetite floor.
+
+### 2.3 LINDDUN for personal-data flows
+
+| Flow or store | Personal data | L | I | N | D | D | U | N | Threats |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F1, F6 fan requests | Account, orders, uploads | - | T-27 | - | - | T-19 | - | - | T-19, T-27 |
+| F9, F10, C5, C8 chat to the model | Chat text, tool results | - | - | - | - | T-41 | T-41 | T-41 | T-41, F1-01 |
+| F12, D6 chat history | Redacted transcripts | - | - | - | - | T-37 | T-37 | T-48 | T-37, T-48 |
+| F16 to F19 documents | Accessibility evidence, ID documents | T-47 | - | - | T-47 | T-12, T-22 | - | T-48 | T-12, T-22, T-47, T-48 |
+| F14, D1 orders and tickets | Orders across clubs | T-47 | - | - | - | T-01, T-02 | - | - | T-01, T-02, T-47 |
+| F21, D4 audit log | Fan and staff IDs after deletion (D-29) | T-45 | - | Accepted by D-29 | - | T-45 | T-48 | - | T-45 |
+| F24, F34 email | Address, order details | - | - | - | - | T-24, T-28 | - | - | T-24, T-28 |
+| CloudWatch logs | IDs, errors | - | - | - | - | T-45 | - | - | T-45 |
+| Transfer by email (FR-20) | Recipient email | - | T-27 | - | T-27 | - | - | - | T-27 |
+
+### 2.4 AI components against OWASP LLM, OWASP agentic and MITRE ATLAS
+
+| AI component | LLM Top 10 2025 | Agentic Top 10 2026 | ATLAS | Threats |
+| --- | --- | --- | --- | --- |
+| AI-01 Claude model | LLM01, LLM02, LLM05, LLM06, LLM07, LLM09 | ASI01 Goal hijack, ASI09 Human-agent trust exploitation | AML.T0051, AML.T0054, AML.T0056, AML.T0057, AML.T0062 | T-03, T-33, T-42 |
+| AI-02 Titan embeddings | LLM08 | - | AML.T0070 | T-36, F1-01 |
+| AI-03 Guardrails | LLM01, LLM02 | ASI08 Cascading failures (outage, D-28) | AML.T0015 Evade AI model | T-03, T-04, T-32 |
+| AI-04, AI-05 Knowledge base and sources | LLM04, LLM08 | ASI06 Memory and context poisoning | AML.T0070, AML.T0071, AML.T0066 | T-04, T-35, T-36 |
+| AI-06 Tools | LLM06 | ASI02 Tool misuse, ASI03 Identity and privilege abuse | AML.T0053, AML.T0086 | T-15, T-40 |
+| AI-07 Memory | LLM02 | ASI06 (closed by TM-Q3: no cross-session memory) | AML.T0080.000 Memory | T-37 |
+| AI-08 Chat service | LLM05, LLM10 | ASI03, ASI05 Unexpected code execution (none: no code tool), ASI08 | AML.T0034, AML.T0029 | T-34, T-38 |
+| AI-09 Refund drafting | LLM05, LLM06 | ASI09 | AML.T0053 | T-33, T-46 |
+| AI-10 Coding agents | LLM01 | ASI01, ASI04 Agentic supply chain | AML.T0010 | T-55 |
+| AI-11 Evaluation suite | LLM03, LLM04 | ASI04 | AML.T0010 | T-35, T-39 |
+| Model service as a whole | LLM03 | ASI04, ASI10 Rogue agents (not applicable: one agent, no autonomy to act) | AML.T0010 | T-39, T-41 |
+
+ASI07 Insecure inter-agent communication does not apply: there is one agent and no agent-to-agent channel. It becomes relevant if Bedrock Agents or a second agent is ever added (ADR-26 rejected them).
+
+### 2.5 Cloud and container platform against MITRE ATT&CK
+
+| Tactic | Technique | Where it applies | Threats |
+| --- | --- | --- | --- |
+| Initial access | T1190 Exploit public-facing application; T1078.004 Valid cloud accounts; T1566 Phishing; T1195.002 Compromise software supply chain | ALB, API, staff, CI | T-07, T-18, T-51, T-56 |
+| Execution | T1610 Deploy container; T1648 Serverless execution; T1059 Command interpreter (Terraform plan) | EKS, Lambda, CI | T-50, T-53 |
+| Persistence | T1525 Implant internal image; T1098.001 Additional cloud credentials | ECR, IAM | T-53, T-58 |
+| Privilege escalation | T1611 Escape to host; T1098 Account manipulation (Cognito attributes) | EKS, Cognito | T-14, T-54 |
+| Defence evasion | T1562.008 Disable or modify cloud logs; T1070 Indicator removal | CloudTrail, audit log | T-10, T-43 |
+| Credential access | T1552.005 Cloud instance metadata API; T1552.001 Credentials in files; T1528 Steal application access token; T1110.004 Credential stuffing | Nodes, repo, chat token, fan pool | T-06, T-11, T-34, T-54 |
+| Discovery | T1613 Container and resource discovery; T1580 Cloud infrastructure discovery | EKS, accounts | T-54 |
+| Collection | T1530 Data from cloud storage | D2, D7s | T-12 |
+| Exfiltration | T1537 Transfer data to cloud account; T1048 Exfiltration over alternative protocol | VPC endpoints, NAT | T-59 |
+| Impact | T1496.004 Cloud service hijacking (model abuse); T1485 Data destruction; T1498, T1499 Denial of service | Bedrock, RDS, edge | T-30, T-38 |
+
+### 2.6 Attack trees for the top three risks
+
+The top three are chosen by rating and by the company-ending failure (TM-Q1): cross-club exposure, the chatbot leaking data or causing an unrequested action, and delivery or control-plane compromise (which defeats every application control at once). Nodes are OR unless marked AND. Each leaf names the threat and the control that must hold.
+
+**ATR-01: One club reads or changes another club's data (company-ending)**
+
+```
+GOAL: Club A reads or changes Club B's records
+|-- OR 1. Abuse the API as Club A staff
+|   |-- 1.1 Send Club B's ID in path, body or query                 T-01  SR-01, SR-02
+|   |-- 1.2 Change own club claim in Cognito                         T-14  claims not user-writable (new SR)
+|   |-- 1.3 Use a token from another pool or profile                 T-15  issuer and audience pinning (new SR)
+|   `-- 1.4 Read Club B's unreleased prices via a public route      T-26  released-only filter (new SR)
+|-- OR 2. Defeat the data layer
+|   |-- 2.1 Trigger a cross-club system path (relay, webhook,
+|   |       reports, partner multi-club)                             T-13  no BYPASSRLS; ID-only functions (round 2)
+|   |-- 2.2 Inherit a previous request's club on a pooled connection T-16  SET LOCAL and pool reset (new SR)
+|   `-- 2.3 RLS policy allows all rows when club is unset            T-13  "unset means zero rows" test
+|-- OR 3. Go round the application
+|   |-- 3.1 Spoof the partner header to act for several clubs        T-17  header stripping, own listener
+|   |-- 3.2 Read cached responses of another club's staff            T-19  no-store on authenticated paths
+|   `-- 3.3 Read files under another club's prefix                   T-12  prefix IAM, signed URLs
+`-- OR 4. Compromise a privileged identity
+    |-- 4.1 Phish a platform admin or club manager                   T-07  TOTP, step-up, alerts (residual)
+    `-- 4.2 Compromise CI or Terraform and grant access              T-50, T-51  see ATR-03
+```
+
+**ATR-02: The chatbot discloses another fan's or club's data, or causes an unrequested action**
+
+```
+GOAL: Chatbot leaks data or changes state the fan did not request
+|-- OR 1. Get data the fan is not allowed to see
+|   |-- 1.1 Direct injection asks for another fan's order           T-03  tools carry no fan or club field; ownership + RLS
+|   |-- 1.2 Model guesses order IDs through a tool                   T-40  ownership check; alert on repeated failures (new)
+|   |-- 1.3 Retrieval returns a club's unpublished document          T-36  server-side filter; published-only ingestion
+|   |-- 1.4 Read another fan's stream                               T-20  stream bound to session
+|   `-- 1.5 Exfiltrate through a rendered link or image              T-03  plain text, MatchPass links only (SR-33)
+|-- OR 2. Change state without the fan's intent
+|   |-- 2.1 Call a write route with the scoped token                T-15  every write route refuses the token
+|   |-- 2.2 Draft a refund with attacker-chosen fields
+|   |       AND the fan presses submit without reading               T-33  button built from API data, not model text
+|   |-- 2.3 Talk the fan into a transfer or off-platform payment     T-42  denied topics; fixed safety text
+|   `-- 2.4 Pressure the approving manager through draft wording     T-33, T-46  encoded, flagged, reviewed
+|-- OR 3. Poison what the model reads
+|   |-- 3.1 Publish a poisoned policy document                       T-04, T-35  two-person publish; eval before go-live
+|   |-- 3.2 Plant instructions in club-written fixture text          T-32  context guard on tool results
+|   `-- 3.3 Persist an injection across sessions                     Closed by TM-Q3
+`-- OR 4. Take over the chat service
+    `-- 4.1 Exploit a dependency and use live scoped tokens          T-34  network policy; token bound to session
+```
+
+**ATR-03: Delivery or control-plane compromise**
+
+```
+GOAL: Attacker changes code, infrastructure or cloud permissions in production
+|-- OR 1. Through the pipeline
+|   |-- 1.1 PR runs terraform plan with a privileged role           T-50  read-only plan role for PRs
+|   |-- 1.2 Unpinned action or pull_request_target misuse           T-51  SHA pinning; no secrets on PR workflows
+|   |-- 1.3 Long-lived cloud key in CI secrets                       T-51  OIDC only
+|   `-- 1.4 Coding agent commits a backdoor
+|           AND the reviewer approves it                             T-55  code-owner review; agent cannot approve
+|-- OR 2. Through artefacts
+|   |-- 2.1 Push or replace an image in ECR                          T-53  admission verifies signatures
+|   `-- 2.2 Compromised dependency or base image                     T-56  pinned lockfiles; SBOM; scans
+|-- OR 3. Through cloud identities
+|   |-- 3.1 Over-privileged workload or human role                   T-52  Access Analyzer gate
+|   |-- 3.2 Steal node credentials from a pod                        T-54  IMDSv2 hop limit 1; restricted pods
+|   `-- 3.3 Root user or missing SCP                                 T-58  SCPs; root MFA; break-glass
+`-- OR 4. Cover tracks
+    `-- 4.1 Stop CloudTrail or shadow audit records                 T-43  SCP deny; conditional writes
+```
+
+### 2.7 Questions raised by step 2 (round 2)
+
+Asked on decision cards; answers are recorded under "Decisions in this document".
+
+| # | Question | Recommended | Threats |
+| --- | --- | --- | --- |
+| TM-Q4 | How do the cross-club system paths read data? | No role with `BYPASSRLS` anywhere. Each system path gets its own database role that can only call a small set of `SECURITY DEFINER` functions returning IDs (for example "order reference to club ID"), then switches to that club's RLS context to read the record. Every call is audited | T-13 |
+| TM-Q5 | Close CH-02: step-up for fans before moving tickets? | Require MFA, or a one-time email code for fans without MFA, before transfer, resale listing, and email or password change | T-06 |
+| TM-Q6 | Can support agents see the chat when a fan asks for a person (FR-36)? | Only the current session, and only when the fan chooses to share it on handoff; otherwise transcripts stay security-only (SR-22) | T-37 |
 
 ## 3. Abuse cases
 
@@ -219,9 +451,13 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 
 | # | Question | Recommended | Owais's answer | Date |
 | --- | --- | --- | --- | --- |
+| TM-Q1 | What is the company-ending failure? | Cross-club data exposure (D-01); fans' health data a close second | Cross-club data exposure | 2026-12-07 |
+| TM-Q2 | Is scope wider than the production design? | Add delivery (repository, CI, coding agents, Terraform state), the demo while running, the showcase site and the always-on local Cognito pool | As recommended | 2026-12-07 |
+| TM-Q3 | Does the chatbot remember earlier sessions? | No: only the current session's turns reach the model | As recommended | 2026-12-07 |
 
 ## Change history
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 0.2 | 2026-12-07 | Step 2: STRIDE per element, threat table T-01 to T-59 (T-01 to T-12 re-rated from Appendix C), LINDDUN, OWASP LLM and agentic, MITRE ATLAS and ATT&CK mappings, attack trees ATR-01 to ATR-03, round 2 questions TM-Q4 to TM-Q6. TM-Q1 to TM-Q3 recorded. |
 | 0.1 | 2026-12-07 | Step 1: scope, crown-jewel assets, classification, trust boundaries (TB8 and TB9 proposed), company-ending failure, AI inventory, findings F1-01 to F1-07. |
