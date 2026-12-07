@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| **Version** | 1.1 (draft) |
+| **Version** | 1.2 (draft) |
 | **Status** | Draft for review |
 | **Date** | 2026-12-07 |
-| **Based on** | [requirements.md](requirements/requirements.md) v1.3 (D-18 to D-21, NFR-18, NFR-20, NFR-25, NFR-26, SR-29); journeys in [journeys.md](journeys.md); deployment profiles in [architecture v2](architecture/v2/hld.md#6-deployment-profiles) |
+| **Based on** | [requirements.md](requirements/requirements.md) v1.3 (D-18 to D-21, D-24, NFR-18, NFR-20, NFR-25, NFR-26, SR-29); journeys in [journeys.md](journeys.md); deployment profiles in [architecture v2](architecture/v2/hld.md#6-deployment-profiles) |
 | **Owner** | Owais |
 
 > Fictional company, simulated data (clubs: Brennock Rovers, Ashdane Albion).
@@ -88,7 +88,7 @@ Both commands need Owais's go-ahead for that run. These targets are written when
 | 5 | Price cap | Listing at face value + 1p is rejected and logged | SR-10 |
 | 6 | Club isolation | A cross-club request returns not-found, writes an audit record and raises an alert | SR-02, D-16 |
 | 7 | Chatbot | Refund request through the chatbot ends as pending, never approved | SR-20 |
-| 8 | Audit log | The audit bucket refuses a delete of a record written in this run | FR-38, D-21 |
+| 8 | Audit log | The audit bucket in the log-archive account refuses a delete of a record written in this run, and the demo account has no permission to try | FR-38, D-21, D-24 |
 
 ## 6. Fallback
 
@@ -102,8 +102,8 @@ Both commands need Owais's go-ahead for that run. These targets are written when
 | Step | Command or check | Pass when |
 | --- | --- | --- |
 | 1 | `make demo-down` | `terraform destroy` with the demo tfvars completes |
-| 2 | Leftovers check | No resource tagged `Profile=demo` remains, except the audit bucket |
-| 3 | Audit bucket | Removed by a second `make demo-down` the next day, after the 1-day retention ends (D-21) |
+| 2 | Leftovers check | No resource tagged `Profile=demo` remains in the demo account. The audit bucket is not in the demo account: it lives in the log-archive account (D-24) |
+| 3 | Audit bucket | In the log-archive account, removed by a cleanup run against that account the next day, after the 1-day retention ends (D-21, D-24) |
 | 4 | Cost check, next day | Cost of the run is under the per-run ceiling in AS-08; result noted in the demo log |
 
 Teardown needs Owais's go-ahead for that run, like creation.
@@ -118,5 +118,6 @@ Teardown needs Owais's go-ahead for that run, like creation.
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.2 | 2026-12-07 | Audit log location brought in line with D-24: the audit bucket lives in the log-archive account, not the demo account (smoke test 8, teardown 2 and 3). |
 | 1.1 | 2026-12-07 | Presentation only: unified header table and fictional note; link to the v2 deployment profiles added. |
 | 1.0 | 2026-12-06 | First version: timeline, live script, pre-flight checks, smoke test, fallback, teardown and cost check (gap G-16; D-18, NFR-26). |
