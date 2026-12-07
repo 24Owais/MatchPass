@@ -1,6 +1,14 @@
 # Demo plan
 
-> Fictional company for training purposes. Fake data only (clubs: Brennock Rovers, Ashdane Albion). Version 1.0 (draft), 2026-12-06. Based on [requirements.md](requirements/requirements.md) v1.3 (D-18 to D-21, NFR-18, NFR-20, NFR-25, NFR-26, SR-29) and the journeys in [journeys.md](journeys.md).
+| | |
+| --- | --- |
+| **Version** | 1.1 (draft) |
+| **Status** | Draft for review |
+| **Date** | 2026-12-07 |
+| **Based on** | [requirements.md](requirements/requirements.md) v1.3 (D-18 to D-21, NFR-18, NFR-20, NFR-25, NFR-26, SR-29); journeys in [journeys.md](journeys.md); deployment profiles in [architecture v2](architecture/v2/hld.md#6-deployment-profiles) |
+| **Owner** | Owais |
+
+> Fictional company, simulated data (clubs: Brennock Rovers, Ashdane Albion).
 
 MatchPass is designed for production, built by Owais, and deployed on demand for demonstration. This plan covers one live demo of the **demo** deployment profile (D-18): how it is created, checked, presented and destroyed. The demo uses the same Terraform modules and the same security controls as production, at smaller sizes (SR-29). Nothing in this plan is run without Owais's go-ahead for that run.
 
@@ -110,4 +118,5 @@ Teardown needs Owais's go-ahead for that run, like creation.
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.1 | 2026-12-07 | Presentation only: unified header table and fictional note; link to the v2 deployment profiles added. |
 | 1.0 | 2026-12-06 | First version: timeline, live script, pre-flight checks, smoke test, fallback, teardown and cost check (gap G-16; D-18, NFR-26). |

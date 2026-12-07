@@ -108,7 +108,7 @@ One architecture and one codebase, deployed as four profiles that differ only by
 | Showcase | Static front end and a recorded walkthrough | Always on |
 | Local | Laptop, same migrations and row-level security, real Cognito sign-in | On the developer's machine |
 
-The setting-by-setting comparison of production and demo, with the risk accepted for each difference, is in the [HLD](docs/architecture/v2/hld.md#production-and-demo-setting-by-setting).
+How a live demo is run, from pre-flight checks to teardown, is in the [demo plan](docs/demo-plan.md). The setting-by-setting comparison of production and demo, with the risk accepted for each difference, is in the [HLD](docs/architecture/v2/hld.md#production-and-demo-setting-by-setting).
 
 ## Requirements
 
@@ -128,6 +128,7 @@ Work is tracked in Jira (project KAN), and every commit carries a ticket key. Ch
 | Path | Contents |
 | --- | --- |
 | [docs/requirements/](docs/requirements/) | Requirements and reviews |
+| [docs/demo-plan.md](docs/demo-plan.md) | How a live demo of the demo profile is created, checked, presented and torn down |
 | [docs/architecture/v2/](docs/architecture/v2/) | Current architecture: documents, draw.io diagrams with PNG previews, generator scripts |
 | [docs/](docs/) | Architecture v1 files, kept for the record and marked as superseded (journeys remain current apart from J-03) |
 
