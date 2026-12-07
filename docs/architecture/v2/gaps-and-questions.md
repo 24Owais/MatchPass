@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.0 (draft) |
+| **Version** | 2.1 (draft) |
 | **Status** | Draft for review. New in v2; takes over the open items from the v1 gap lists (DFD G1 to G6, traceability gaps 1 and 2). |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.5; AWS documentation read on 2026-12-06 |
@@ -20,16 +20,16 @@ IDs use the prefix GQ so they do not collide with gap numbers used elsewhere in 
 | GQ-02 | S3 Vectors in eu-west-2 | Check | Open | ADR-27 |
 | GQ-03 | Guardrails features in eu-west-2 | Check | Mostly confirmed; feature check left | SR-32 build |
 | GQ-04 | Knowledge Bases and Titan embeddings in eu-west-2 | Check | Closed: both listed | Nothing |
-| GQ-05 | Hosting region (AS-05) | Question | Open | NFR-11, ADR-28 |
-| GQ-06 | Retention periods (AS-06, RQ-01 to RQ-09) | Question | Open | FR-39, NFR-10, NFR-12, DR-03 |
+| GQ-05 | Hosting region (AS-05) | Question | Closed by D-26: eu-west-2 (London) | Nothing |
+| GQ-06 | Retention periods (AS-06, RQ-01 to RQ-09) | Question | Closed by D-27: RQ-01 to RQ-09 approved | Nothing |
 | GQ-07 | Production monthly cost estimate | Gap | Open | AS-08 |
 | GQ-08 | Backup and restore flow not drawn | Gap | Open (from v1) | NFR-13 |
 | GQ-09 | `.gitignore` hides the profile tfvars files | Gap | Open | ADR-10, SR-29 |
 | GQ-10 | No journeys for disabling staff and deleting an account | Gap | Open (from v1) | FR-06, FR-17 |
 | GQ-11 | Virtual waiting room product not chosen | Gap | Open | ADR-09, NFR-06 |
-| GQ-12 | Chat is unavailable when Guardrails is unavailable | Question | Open | SR-32, NFR-02 |
+| GQ-12 | Chat is unavailable when Guardrails is unavailable | Question | Closed by D-28: chat fails closed | Nothing |
 | GQ-13 | Bedrock quotas for match-day chat | Check | Open | SR-35, AT-11 |
-| GQ-14 | Fan deletion and personal data in chat history and audit records | Question | Open | FR-17, DR-05, AS-10 |
+| GQ-14 | Fan deletion and personal data in chat history and audit records | Question | Closed by D-29: audit records keep the fan ID until expiry | Nothing |
 | GQ-15 | When the chatbot is built | Question | Closed by D-22 | Nothing |
 | GQ-16 | Long-lived server-sent event connections through CloudFront and the ALB | Check | Open | ADR-24 |
 
@@ -65,11 +65,11 @@ Sources: [Supported Regions for managed knowledge bases](https://docs.aws.amazon
 
 ### GQ-05 Hosting region
 
-AS-05 (one UK or EU region, eu-west-2) is still Open. The v2 design, ADR-28 and D-25 all assume eu-west-2. **Question:** agree AS-05 as stated?
+AS-05 (one UK or EU region, eu-west-2) was Open; the v2 design, ADR-28 and D-25 all assumed eu-west-2. **Answer (2026-12-07):** Owais agreed eu-west-2 (London), recorded as D-26.
 
 ### GQ-06 Retention periods
 
-AS-06 is still Open, and v2 adds entities with no agreed retention (knowledge-base documents, queues, outbox rows, CloudTrail, logs, backups). The proposals and questions RQ-01 to RQ-09 are in [data-catalogue.md](data-catalogue.md#retention-questions-for-owais). **Question:** agree RQ-01 to RQ-09 as proposed?
+AS-06 was Open, and v2 added entities with no agreed retention (knowledge-base documents, queues, outbox rows, CloudTrail, logs, backups). The proposals and questions RQ-01 to RQ-09 are in [data-catalogue.md](data-catalogue.md#retention-questions-for-owais). **Answer (2026-12-07):** Owais approved RQ-01 to RQ-09 as proposed, recorded as D-27.
 
 ### GQ-07 Production monthly cost estimate
 
@@ -93,7 +93,7 @@ ADR-09 decided a waiting room with signed queue tokens but not which product or 
 
 ### GQ-12 Chat unavailable when Guardrails is unavailable
 
-SR-32 says chat fails closed. On a match day a Guardrails outage would stop the chatbot. **Question:** accept this? Proposed answer: yes; the fan sees the "talk to a person" option and the rest of the site is unaffected.
+SR-32 says chat fails closed. On a match day a Guardrails outage would stop the chatbot. **Answer (2026-12-07):** yes, chat fails closed; the fan sees a short notice and the "talk to a person" option, and the rest of the site is unaffected (D-28).
 
 ### GQ-13 Bedrock quotas for match-day chat
 
@@ -101,7 +101,7 @@ Requests per minute and tokens per minute for the EU inference profile need chec
 
 ### GQ-14 Fan deletion and personal data in chat and audit records
 
-When a fan deletes their account (FR-17), chat transcripts are deleted with the account, but audit records cannot be changed during Object Lock retention (D-09). **Question:** accept that audit records keep the fan's ID, and personal data only where DR-05 allows, until retention ends? Proposed answer: yes, with audit records holding IDs rather than names where possible.
+When a fan deletes their account (FR-17), chat transcripts are deleted with the account, but audit records cannot be changed during Object Lock retention (D-09). **Answer (2026-12-07):** yes; audit records keep the fan's ID, not names where avoidable, until their retention ends (D-29).
 
 ### GQ-15 When the chatbot is built
 
@@ -128,4 +128,5 @@ ADR-24 needs long-lived responses. Check the ALB idle timeout, CloudFront respon
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.1 | 2026-12-07 | GQ-05, GQ-06, GQ-12 and GQ-14 closed by D-26 to D-29. |
 | 2.0 | 2026-12-06 | New in architecture v2. |

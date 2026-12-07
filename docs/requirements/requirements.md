@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.6 (draft) |
+| **Version** | v1.7 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -27,11 +27,11 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 
 | Type | Count | Agreed | Draft | Open |
 | --- | --- | --- | --- | --- |
-| Functional (FR) | 40 | 29 | 5 | 6 |
-| Data (DR) | 5 | 3 | 1 | 1 |
-| Non-functional (NFR) | 26 | 9 | 11 | 6 |
+| Functional (FR) | 40 | 31 | 5 | 4 |
+| Data (DR) | 5 | 4 | 1 | 0 |
+| Non-functional (NFR) | 26 | 12 | 11 | 3 |
 | Security (SR) | 39 | 33 | 5 | 1 |
-| **Total** | **110** | **74** | **22** | **14** |
+| **Total** | **110** | **80** | **22** | **8** |
 
 ## 1. Decisions so far (D-xx)
 
@@ -62,6 +62,10 @@ Jira and Confluence stay the source of truth. This file turns them into numbered
 | D-23 | Chatbot tools are read-only. The chatbot drafts a refund request; the fan submits it from the chat UI with their own session. A human still approves every refund (D-03). FR-35 reworded accordingly. | Owais, 2026-12-06 (CH-14) |
 | D-24 | CloudTrail and the audit log live in a separate log-archive account. Production can write audit records but holds no permission to change or delete them. | Owais, 2026-12-06 (architecture v2) |
 | D-25 | Claude models are used only through the EU geographic inference profile, never the global profile. Data and the knowledge base stay in eu-west-2; embeddings use Titan Text Embeddings V2 in eu-west-2. NFR-11 reworded accordingly. | Owais, 2026-12-06 (architecture v2) |
+| D-26 | All MatchPass data, backups and the knowledge base are hosted in eu-west-2 (London). AS-05 agreed. Model inference stays as in D-25. | Owais, 2026-12-07 (GQ-05) |
+| D-27 | Retention periods are as proposed in the v2 data catalogue (RQ-01 to RQ-09): chat 30 days, ID documents 7 days after the match, accessibility evidence 12 months after last use, audit and CloudTrail 2 years, operational logs 90 days, orders and tickets 6 years after the season (not legal advice; to be reviewed before real use). AS-06 agreed. | Owais, 2026-12-07 (GQ-06) |
+| D-28 | The chatbot fails closed: if Guardrails is unavailable, chat shows a short notice and the talk-to-a-person option, and the rest of the site keeps working. SR-32 stands as written. | Owais, 2026-12-07 (GQ-12) |
+| D-29 | When a fan deletes their account, their profile and chat history are erased; audit records under Object Lock keep the fan's ID (not names, where avoidable) until their retention ends. | Owais, 2026-12-07 (GQ-14) |
 
 ## 2. Assumptions log (AS-xx)
 
@@ -73,8 +77,8 @@ Nothing here is agreed until Owais says so.
 | AS-02 | A payment provider with hosted checkout and signed webhooks takes card payments and refunds. Card data never reaches MatchPass. | Buying (FR-10) and refunds (FR-27) can't work without one; it's missing from the Confluence design (DFD gap G1). | Hosted checkout, test mode only. | Agreed (D-14) |
 | AS-03 | Turnstile partners validate tickets online, with a short offline fallback list of valid ticket codes per match. | Offline fallback clashes with instantly invalidating transferred or resold tickets (RC-05). | Online first; offline list refreshed every 60 s; transferred tickets get a new code. | Agreed (D-15) |
 | AS-04 | Purchase limit is 4 tickets per fan per match, set by the club per fixture within a platform maximum of 8. | KAN-25 and KAN-30 require limits but give no number. | As stated. | Open |
-| AS-05 | Data is hosted in one UK or EU AWS region. | Fans' personal and health data; data residency is not stated anywhere. | eu-west-2 (London). | Open |
-| AS-06 | Retention: ID documents deleted 7 days after the match; accessibility evidence 12 months after last use or on request; chat logs 30 days; audit log 2 years. | KAN-42 and KAN-45 say "short" and "when no longer needed", which can't be tested. | As stated. | Open |
+| AS-05 | Data is hosted in one UK or EU AWS region. | Fans' personal and health data; data residency is not stated anywhere. | eu-west-2 (London). | Agreed (D-26) |
+| AS-06 | Retention: ID documents deleted 7 days after the match; accessibility evidence 12 months after last use or on request; chat logs 30 days; audit log 2 years. | KAN-42 and KAN-45 say "short" and "when no longer needed", which can't be tested. | As stated. | Agreed (D-27) |
 | AS-07 | Club ticket office agents can view refund requests but only club managers approve them (as in the matrix), and refunds always go back to the original payment method. | Approval capacity on match days and where the money goes are not stated. | As stated. | Open |
 | AS-08 | Cost ceiling: the demo profile leaves nothing running between demos (£0 idle) and costs no more than £10 per demo run; the demo account has a £25 monthly budget with alerts; the showcase costs no more than £10 a month; production cost is estimated per month in the HLD, not spent. | Risk appetite says "low" for cost overruns but gives no number; EKS, NAT gateways and WAF bot control charge by the hour. | As stated; figures to be confirmed against the HLD cost table (AWS Pricing Calculator, eu-west-2). | Open |
 | AS-09 | Face value is the price the original buyer paid for that ticket, including booking fees, not the club's current price. | Prices can change after a sale; the cap needs one fixed number. | As stated. | Open |
@@ -124,7 +128,7 @@ Nothing here is agreed until Owais says so.
 | FR-13 | Each fan can buy no more than the purchase limit per match. | P-01 | Must | Open (AS-04) | KAN-25, KAN-30 |
 | FR-14 | Fans can view their own orders and tickets. | P-01 | Must | Agreed | KAN-26 |
 | FR-15 | Fans can upload accessibility evidence once and reuse it for disabled-supporter seating at any club. | P-01 | Should | Agreed | KAN-27 |
-| FR-16 | Fans can upload ID documents for away travel when a club requires it. | P-01 | Could | Open (AS-06) | Confluence data inventory |
+| FR-16 | Fans can upload ID documents for away travel when a club requires it. | P-01 | Could | Agreed | Confluence data inventory |
 | FR-17 | Fans can delete their account. | P-01 | Should | Open (AS-10) | new (RC-12) |
 
 ### 4.4 Fair-price resale (KAN-5)
@@ -172,7 +176,7 @@ Nothing here is agreed until Owais says so.
 | --- | --- | --- | --- | --- | --- |
 | FR-37 | Every action is recorded in the audit log: who, what, which club, when, and the result. | P-06, P-07 | Must | Agreed | KAN-48 |
 | FR-38 | Platform admins and auditors can read and search the audit log; nobody can edit or delete it. | P-06, P-07 | Must | Agreed | KAN-48 |
-| FR-39 | Retention rules delete ID documents, accessibility evidence and chat logs automatically, and log each deletion. | All | Must | Open (AS-06) | KAN-45 |
+| FR-39 | Retention rules delete ID documents, accessibility evidence and chat logs automatically, and log each deletion. | All | Must | Agreed | KAN-45 |
 | FR-40 | Fans receive order, transfer, resale and refund emails. | P-01 | Must | Draft | new (CH-09) |
 
 ## 5. Data requirements (DR-xx)
@@ -181,7 +185,7 @@ Nothing here is agreed until Owais says so.
 | --- | --- | --- | --- | --- |
 | DR-01 | The data inventory in [Appendix B](#appendix-b-data-inventory) is the agreed list of data types, owners and sensitivity. Accessibility evidence is special category (health) data. | Must | Agreed | Confluence: Systems, data and key threats |
 | DR-02 | Fan accounts are shared across clubs; orders, tickets, listings, refunds, fixtures and files are owned by one club. | Must | Agreed | KAN-19, KAN-23 |
-| DR-03 | Retention periods are fixed per data type (see AS-06) and recorded in the data inventory. | Must | Open (AS-06) | KAN-45 |
+| DR-03 | Retention periods are fixed per data type (see AS-06) and recorded in the data inventory. | Must | Agreed | KAN-45 |
 | DR-04 | The success metric is computed from completed orders and resales: tickets reaching a verified fan at a price at or below face value, divided by tickets sold, per fixture and per club. | Must | Agreed | Success metric (RC-01) |
 | DR-05 | The audit log may hold personal data; auditors see it read-only and it is covered by the same retention rule as other audit data. | Should | Draft | new (RC-09) |
 
@@ -198,9 +202,9 @@ Nothing here is agreed until Owais says so.
 | NFR-07 | Purchase integrity | No ticket is sold twice and no fan exceeds the purchase limit, even under concurrent requests. | 0 oversells | Concurrency test | Must | Open (AS-04) | KAN-25 |
 | NFR-08 | Price cap | No resale completes above face value. | 0 | Tampering tests on every PR | Must | Agreed | KAN-28 |
 | NFR-09 | Audit | Every action in the matrix produces an audit record. | 100% of listed actions | Test per action; log integrity check | Must | Agreed | KAN-48 |
-| NFR-10 | Audit retention | Audit records kept and unchangeable for 2 years. | 2 years | Object lock settings checked by IaC scan | Must | Open (AS-06) | KAN-48 |
-| NFR-11 | Data residency | All personal data stored in one UK or EU region, including the chatbot's knowledge base and chat history. AI model inference may run in other EU regions through the EU inference profile only; nothing is stored there. (Reworded in v1.5, D-25.) | 1 storage region; inference in EU regions only | IaC review; AWS Config rule; IAM denies the global inference profile | Must | Open (AS-05) | new |
-| NFR-12 | Retention and deletion | Data deleted on schedule. | Within 24 h of due date | Scheduled job test with seeded data | Must | Open (AS-06) | KAN-45 |
+| NFR-10 | Audit retention | Audit records kept and unchangeable for 2 years. | 2 years | Object lock settings checked by IaC scan | Must | Agreed | KAN-48 |
+| NFR-11 | Data residency | All personal data stored in one UK or EU region, including the chatbot's knowledge base and chat history. AI model inference may run in other EU regions through the EU inference profile only; nothing is stored there. (Reworded in v1.5, D-25.) | 1 storage region; inference in EU regions only | IaC review; AWS Config rule; IAM denies the global inference profile | Must | Agreed | new |
+| NFR-12 | Retention and deletion | Data deleted on schedule. | Within 24 h of due date | Scheduled job test with seeded data | Must | Agreed | KAN-45 |
 | NFR-13 | Recovery (production) | Restore the database and files after loss. | RPO 15 min, RTO 4 h | Restore drill each quarter | Should | Draft | new |
 | NFR-14 | Accessibility | Fan site and admin portal meet WCAG 2.2 AA. | 0 AA failures | Automated scan plus manual check of buy, resale and refund journeys | Must | Draft | new |
 | NFR-15 | Mobile | The fan site and digital tickets work on mobile; tickets display offline once downloaded. | Last 2 versions of iOS Safari and Android Chrome | Device test matrix | Must | Draft | KAN-4 |
@@ -316,7 +320,7 @@ Q1 to Q4 (the architect's blockers) were answered by Owais on 2026-12-06, all as
 | KAN-6 Admin portal | KAN-31 to KAN-34 | FR-23 to FR-28, SR-07, SR-28 |
 | KAN-7 Partner API | KAN-35 to KAN-37 | FR-29 to FR-32, NFR-05, SR-16 to SR-18 |
 | KAN-8 AI chatbot | KAN-38 to KAN-42 | FR-33 to FR-36, NFR-11, NFR-22, SR-19 to SR-22, SR-30 to SR-39, D-25 |
-| KAN-9 Data and files | KAN-43 to KAN-45 | FR-39, DR-01 to DR-03, NFR-12, SR-15, SR-23 |
+| KAN-9 Data and files | KAN-43 to KAN-45 | FR-39, DR-01 to DR-03, NFR-12, SR-15, SR-23, D-26, D-27, D-29 |
 | KAN-10 Cloud, pipeline and monitoring | KAN-46 to KAN-49 | FR-37, FR-38, NFR-09, NFR-10, NFR-17, NFR-18, NFR-20, NFR-25, NFR-26, SR-24, SR-25, SR-29, D-24 |
 
 Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22, FR-27, FR-32, FR-36, FR-40, SR-12, SR-14, SR-26, SR-27, SR-28, SR-29, SR-30 to SR-39, NFR-25, NFR-26 and several other NFRs. They become tickets only after Owais agrees the requirements and the security review is signed off. No Jira tickets were created from this file.
@@ -325,6 +329,7 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.7 | 2026-12-07 | Owais answered the open design questions: D-26 (London), D-27 (retention periods), D-28 (chat fails closed), D-29 (audit records keep the fan's ID after account deletion). AS-05 and AS-06 agreed; FR-16, FR-39, DR-03, NFR-10, NFR-11 and NFR-12 moved to Agreed; summary counts updated. No existing ID changed. | GQ-05, GQ-06, GQ-12, GQ-14 |
 | v1.6 | 2026-12-07 | Presentation only: roles matrix symbols replaced with Yes, No and Own; NFR-22 target written in words; fictional note unified. No requirement, decision or ID changed. | Presentation standard |
 | v1.5 | 2026-12-06 | Architecture v2 decisions: D-24 (separate log-archive account for CloudTrail and the audit log) and D-25 (Claude through the EU inference profile only) added; NFR-11 reworded to allow model inference in EU regions while storage stays in one region; INF-08 and traceability updated. No existing ID changed; counts unchanged. | Architecture v2 (docs/architecture/v2) |
 | v1.4 | 2026-12-06 | AI chatbot brought in line with Owais's AI design rules: D-22 (build the chatbot now) and D-23 (read-only chat tools, fan submits refund requests) added; FR-35 reworded; note added to SR-20; SR-30 to SR-39 added from the AI threat model (OWASP LLM Top 10 2025, MITRE ATLAS); traceability updated. No existing ID changed. | CH-14, AI threat model AT-01 to AT-11 |

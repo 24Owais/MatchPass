@@ -102,7 +102,7 @@ D={'D-01':"Club isolation diagram; ADR-02",'D-02':"Data catalogue; TB5; ADR-16",
 'D-09':"ADR-06; X-26",'D-10':"Fictional note on every document; Level 0 E4",'D-11':"ADR-08 (narrowed by D-18)",'D-12':"README status (no code yet)",
 'D-13':"FAN",'D-14':"Level 2 payment; X-17",'D-15':"Offline validation list; TICKET",'D-16':"Cross-club sequence; club isolation deny path",
 'D-17':"ADR-11; X-14",'D-18':"Deployment profiles diagram; ADR-10, ADR-23",'D-19':"ADR-08, ADR-10",'D-20':"ADR-11; deployment profiles (local)",
-'D-21':"ADR-06; deployment profiles table",'D-22':"GQ-15; ADR-18",'D-23':"Level 2 AI; ADR-26",'D-24':"TB7; X-07, X-26; ADR-06",'D-25':"TB6; ADR-28; GQ-01"}
+'D-21':"ADR-06; deployment profiles table",'D-22':"GQ-15; ADR-18",'D-23':"Level 2 AI; ADR-26",'D-24':"TB7; X-07, X-26; ADR-06",'D-25':"TB6; ADR-28; GQ-01",'D-26':"ADR-28; HLD runtime view; GQ-05",'D-27':"Data catalogue retention column; RQ-01 to RQ-09; GQ-06",'D-28':"Level 2 AI 6.2, 6.4, 6.8 (fail closed); X-05; GQ-12",'D-29':"Data catalogue FAN and audit rows; GQ-14"}
 M.update(D)
 INF={'INF-01':"ADR-11",'INF-02':"ADR-03, ADR-07",'INF-03':"ADR-02",'INF-04':"Level 1 D2, D2q",'INF-05':"ADR-16",'INF-06':"ADR-09",'INF-07':"Level 2 payment",
 'INF-08':"ADR-12, ADR-27, ADR-28",'INF-09':"ADR-06",'INF-10':"HLD retention jobs",'INF-11':"ADR-14",'INF-12':"ADR-25 (no stream needed)",'INF-13':"ADR-10, ADR-19",'INF-14':"ADR-18"}
