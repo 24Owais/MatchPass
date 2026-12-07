@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Version** | v1.5 (draft) |
+| **Version** | v1.6 (draft) |
 | **Owner** | Owais (product owner and accountable security engineer) |
 | **Scope** | Release one: fan website and app, fair-price resale, admin portal, partner API, AI chatbot, data and files, cloud platform |
 | **Sign-off** | **Not signed off** |
@@ -325,6 +325,7 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 | Version | Date | Change | Caused by |
 | --- | --- | --- | --- |
+| v1.6 | 2026-12-07 | Presentation only: roles matrix symbols replaced with Yes, No and Own; NFR-22 target written in words; fictional note unified. No requirement, decision or ID changed. | Presentation standard |
 | v1.5 | 2026-12-06 | Architecture v2 decisions: D-24 (separate log-archive account for CloudTrail and the audit log) and D-25 (Claude through the EU inference profile only) added; NFR-11 reworded to allow model inference in EU regions while storage stays in one region; INF-08 and traceability updated. No existing ID changed; counts unchanged. | Architecture v2 (docs/architecture/v2) |
 | v1.4 | 2026-12-06 | AI chatbot brought in line with Owais's AI design rules: D-22 (build the chatbot now) and D-23 (read-only chat tools, fan submits refund requests) added; FR-35 reworded; note added to SR-20; SR-30 to SR-39 added from the AI threat model (OWASP LLM Top 10 2025, MITRE ATLAS); traceability updated. No existing ID changed. | CH-14, AI threat model AT-01 to AT-11 |
 | v1.3 | 2026-12-06 | Owais adopted "design for production, deploy on demand": D-18 to D-21 added; D-11 narrowed by D-18; NFR-20 reworded to deployment profiles; NFR-18 and AS-08 moved to the demo profile; NFR-25, NFR-26 and SR-29 added; INF-13 and traceability updated. No existing ID changed. | RC-17, CH-13 |
