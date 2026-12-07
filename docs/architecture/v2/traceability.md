@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.1 (draft) |
+| **Version** | 2.2 (draft) |
 | **Status** | Draft for review. Supersedes [docs/traceability.md](../../traceability.md) v0.2. |
 | **Date** | 2026-12-06 |
-| **Based on** | [requirements.md](../../requirements/requirements.md) v1.7 |
+| **Based on** | [requirements.md](../../requirements/requirements.md) v1.8 |
 | **Owner** | Owais |
 
 > Fictional company, simulated data.
@@ -36,7 +36,7 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 | D-03 | The chatbot can only request a refund for the logged-in fan. A human always approves. ... | Level 2 AI; ADR-26 |
 | D-04 | Resale is at face value or less, including fees, enforced server-side. Zero appetite ... | RESALE_LISTING; Level 2 payment controls |
 | D-05 | Success metric: at least 98% of tickets for every fixture reach a verified fan at face ... | ADR-25 outbox reporting |
-| D-06 | Seven roles and the permissions matrix in Appendix A. Deny by default. One person per ... | HLD component catalogue (roles); X-21 |
+| D-06 | Seven roles (eight from v1.8: content publisher added by D-43) and the permissions ... | HLD component catalogue (roles); X-21 |
 | D-07 | MFA mandatory for every admin portal login; offered to fans. | ADR-11 |
 | D-08 | Platform admins cannot read club sales or fans' orders. | HLD back-end API (role check) |
 | D-09 | Nobody, including platform admins, can change or delete the audit log. | ADR-06; X-26 |
@@ -60,6 +60,22 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 | D-27 | Retention periods are as proposed in the v2 data catalogue (RQ-01 to RQ-09): chat 30 ... | Data catalogue retention column; RQ-01 to RQ-09; GQ-06 |
 | D-28 | The chatbot fails closed: if Guardrails is unavailable, chat shows a short notice and ... | Level 2 AI 6.2, 6.4, 6.8 (fail closed); X-05; GQ-12 |
 | D-29 | When a fan deletes their account, their profile and chat history are erased; audit ... | Data catalogue FAN and audit rows; GQ-14 |
+| D-30 | The company-ending failure is one club seeing or changing another club's data (D-01); ... | Threat model v1 section 1.5 |
+| D-31 | The threat model covers the production design plus delivery (repository, CI, coding ... | Threat model v1 section 1.1; TB8, TB9; diagram 11 |
+| D-32 | The chatbot has no memory across sessions: only the current session's turns reach the ... | Level 2 AI notes; ADR-26 amendment; D6 row |
+| D-33 | No database role has `BYPASSRLS`. Cross-club system paths use their own roles calling ... | Club isolation diagram (system paths); ADR-02 amendment |
+| D-34 | Fans step up with MFA, or a one-time email code if they have no MFA, before transfer, ... | ADR-11 amendment; SR-45 |
+| D-35 | On handoff to a person, the fan can share only the current chat session with the ... | Shared support transcript; HLD chat history store |
+| D-36 | Cited answers are a Must for money, refund, price, eligibility, policy and ... | Level 2 AI 6.8 grounding; SR-38 |
+| D-37 | On-screen ticket codes are signed by MatchPass; turnstiles hold only a public key and ... | ADR-30; offline validation data |
+| D-38 | Refund approval, role change, partner key issue, knowledge-base publish and cross-club ... | ADR-06 amendment |
+| D-39 | Claude through the EU geographic inference profile is an accepted deviation from "no ... | ADR-28 amendment; ADR-29 |
+| D-40 | Seat availability is shown in bands (available, limited, sold out) outside the owning ... | L0-8, F8; ADR-03 amendment |
+| D-41 | Independent review of the maintainer's own pull requests is not possible while there ... | Threat model v1 section 5.6 (DV-03); X-28 |
+| D-42 | Audit records carry IDs, action types and results, never amounts, prices or personal ... | ADR-06 amendment; audit record row |
+| D-43 | Platform admins and a new content-publisher role use passkeys or security keys; only ... | ADR-11 amendment; X-09, X-14; F25 |
+| D-44 | Turnstiles refuse offline validation when the revocation list is more than 10 minutes ... | ADR-30 |
+| D-45 | AS-04 (4 tickets per fan per match, club-set within a platform maximum of 8) and AS-09 ... | Level 2 payment 5.1; FIXTURE, TICKET |
 
 ## Functional requirements
 
@@ -74,10 +90,10 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 | FR-07 | Every staff account and every club-owned record (order, ticket, listing, refund, ... | Club isolation diagram; L2-3; ADR-02; data catalogue club key |
 | FR-08 | A fan who buys from more than one club appears to each club with only that club's ... | FAN (no club key); ADR-02 |
 | FR-09 | Club staff can only find a fan through an order, listing or request belonging to their ... | Level 1 P5; data catalogue FAN row |
-| FR-10 | Fans can browse and search fixtures and released prices for every club. | Level 1 P1, F1, F6; FIXTURE |
+| FR-10 | Fans can browse and search fixtures and released prices for every club. Availability ... | Level 1 P1, F1, F6; FIXTURE |
 | FR-11 | Fans can choose seats and check out (test payments only) and receive digital tickets. | Buying a ticket sequence; Level 2 payment 5.1 to 5.5; ORDER, TICKET |
 | FR-12 | Seats are held for a fixed time during checkout and released if payment doesn't complete. | Level 2 payment L2-2, L2-10; SEAT_HOLD |
-| FR-13 | Each fan can buy no more than the purchase limit per match. | Level 2 payment 5.1; FIXTURE |
+| FR-13 | Each fan can buy no more than the purchase limit per match (4 per match, club-set up ... | Level 2 payment 5.1; FIXTURE |
 | FR-14 | Fans can view their own orders and tickets. | Level 1 F6; ORDER |
 | FR-15 | Fans can upload accessibility evidence once and reuse it for disabled-supporter ... | Level 1 F16 to F19; X-16, X-20; ADR-16; DOCUMENT, DOCUMENT_GRANT |
 | FR-16 | Fans can upload ID documents for away travel when a club requires it. | Level 1 F16; ADR-16; DOCUMENT |
@@ -86,21 +102,21 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 | FR-19 | When a resale completes, the seller's ticket is invalidated and the buyer receives a ... | TICKET; ADR-22 reissue worker |
 | FR-20 | Fans can transfer a ticket to another verified MatchPass fan; the old ticket is ... | TICKET; HLD back-end API |
 | FR-21 | High-demand fixtures use a queue, with bot detection and per-account limits. | Runtime view edge; ADR-09; ADR-24 queue position |
-| FR-22 | The face value of every ticket is fixed at the time of first sale and used for all ... | TICKET face value; HLD back-end API |
+| FR-22 | The face value of every ticket is fixed at the time of first sale, as the price the ... | TICKET face value; HLD back-end API |
 | FR-23 | The admin portal runs on its own address, separate from and not linked from the fan site. | Level 1 P2; ADR-07; ADR-14 |
 | FR-24 | Club managers set up their own club's fixtures, prices and allocations, including ... | Level 1 F7; FIXTURE, PRICE_BAND |
 | FR-25 | Club managers approve or reject refund requests for their own club, including ... | REFUND_REQUEST flag; HLD admin portal |
 | FR-26 | Club agents and managers see sales and revenue dashboards for their own club only. | Level 1 F20; ADR-25 outbox |
 | FR-27 | An approved refund is paid back to the original payment method and the ticket is ... | Level 1 F35; X-18; ADR-22 |
 | FR-28 | Platform admins onboard a new club (club record, first club manager account). | CLUB; HLD admin portal |
-| FR-29 | Partners can check ticket availability for fixtures of clubs they are contracted with. | Level 1 P3, F5, F8; ADR-03; PARTNER_CONTRACT |
+| FR-29 | Partners can check ticket availability, shown in bands (D-40), for fixtures of clubs ... | Level 1 P3, F5, F8; ADR-03; PARTNER_CONTRACT |
 | FR-30 | Turnstile partners can confirm whether a ticket is valid. | Level 1 P3; X-15 |
 | FR-31 | Platform admins issue, rotate and revoke one API key per partner, each with a usage ... | API_KEY; ADR-03 |
 | FR-32 | Turnstiles can keep validating if the partner API is unreachable, using a fallback ... | Offline validation list; HLD partner API |
 | FR-33 | The chatbot answers fan questions about MatchPass policies and public fixture information. | Level 2 AI 6.3, D7; ADR-26, ADR-27 |
 | FR-34 | The chatbot can read the logged-in fan's own orders by calling the back-end API as ... | Level 2 AI 6.7, C10, C11; ADR-26 |
 | FR-35 | The chatbot can draft a refund request for one of the fan's orders; the fan submits it ... | Level 2 AI (refund drafted, submitted through F6); ADR-26; D-23 |
-| FR-36 | Fans can always reach a human (support agent) from the chatbot. | Level 2 AI 6.9, C18; chatbot refusal sequence |
+| FR-36 | Fans can always reach a human (support agent) from the chatbot, and can choose to ... | Level 2 AI 6.9, C18; chatbot refusal sequence |
 | FR-37 | Every action is recorded in the audit log: who, what, which club, when, and the result. | Level 1 D4, F21, F36; ADR-06; X-26 |
 | FR-38 | Platform admins and auditors can read and search the audit log; nobody can edit or ... | D4 with Athena; ADR-06 |
 | FR-39 | Retention rules delete ID documents, accessibility evidence and chat logs ... | Data catalogue retention; HLD retention jobs; RQ-01, RQ-02 |
@@ -188,8 +204,73 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 | SR-35 | Chat limits: message size, turns per conversation, tool calls per turn, chats per fan ... | Deployment profiles table (chat limits); ADR-19 |
 | SR-36 | Only allow-listed, version-pinned Bedrock models, enabled through Terraform; ... | X-02, X-09; ADR-12, ADR-28 |
 | SR-37 | Bedrock model invocation logging is off in every profile; only the chat service writes ... | X-02, X-08; data catalogue AI rows |
-| SR-38 | Answers about money or policy cite a policy document; with no supporting source, the ... | Level 2 AI 6.8, 6.9 |
+| SR-38 | Answers about money, refunds, prices, eligibility, policy and accessibility cite a ... | Level 2 AI 6.8, 6.9 |
 | SR-39 | The AI test suite has at least one test per AI threat (AT-01 to AT-11 in the security ... | ADR-18; threat-model handover |
+| SR-40 | Role and club claims are set only from the database by a Cognito pre-token-generation ... | Threat model v1 section 4; P4b, FR-05, KAN-18 |
+| SR-41 | Every token is checked for signature, issuer, audience or client ID, `token_use` and ... | Threat model v1 section 4; P5, FR-04 |
+| SR-42 | No database role used at runtime has `BYPASSRLS` or owns a table. Each cross-club ... | Threat model v1 section 4; D1, ADR-02, KAN-21 |
+| SR-43 | Fan-owned records are filtered by a fan context (`app.fan_id`) in RLS on fan routes, ... | Threat model v1 section 4; D1, FR-08, FR-14 |
+| SR-44 | RLS context is set per transaction (`SET LOCAL` or `set_config(..., true)`), and every ... | Threat model v1 section 4; D1, P5 |
+| SR-45 | Fans confirm with MFA, or a one-time email code if they have no MFA, within the ... | Threat model v1 section 4; P5, FR-18, FR-20, KAN-15 |
+| SR-46 | Partner identity is accepted only from API Gateway on a dedicated ALB listener or ... | Threat model v1 section 4; P3, ALB, ADR-03 |
+| SR-47 | Authenticated API and server-sent event responses carry `Cache-Control: no-store, ... | Threat model v1 section 4; Edge, P5, P8 |
+| SR-48 | The live-update stream is chosen by the server from the session; a client-supplied ... | Threat model v1 section 4; P8, ADR-24 |
+| SR-49 | Upload signed URLs fix content type and size and allow no tagging; the bucket policy ... | Threat model v1 section 4; D2q, P7, ADR-16 |
+| SR-50 | Signed download links last at most 5 minutes and are served with `Content-Disposition: ... | Threat model v1 section 4; D2, F19, FR-15 |
+| SR-51 | The fan site and admin portal encode all user- and model-derived text and run a strict ... | Threat model v1 section 4; P1, P2 |
+| SR-52 | Workers re-check state after reloading: a payout runs only for a refund in Approved ... | Threat model v1 section 4; P9, ADR-22 |
+| SR-53 | The payment provider key in MatchPass has only the permissions it uses (checkout ... | Threat model v1 section 4; P5, P9, E4 |
+| SR-54 | On-screen ticket codes are signed by MatchPass (for example Ed25519 over ticket ID, ... | Threat model v1 section 4; Partner API, FR-30, FR-32, SR-12 |
+| SR-55 | Every fan, partner and chat route returns only released fixtures and prices; the ... | Threat model v1 section 4; P5, D1, AI-06 |
+| SR-56 | Ticket transfer to an unknown email gives the same response as to a known one; ... | Threat model v1 section 4; P5, FR-20 |
+| SR-57 | Seat holds count toward the purchase limit; each account and each waiting-room token ... | Threat model v1 section 4; P5, FR-12, FR-13 |
+| SR-58 | Emails contain no user-supplied free text or links; display names are escaped and ... | Threat model v1 section 4; P10, FR-40 |
+| SR-59 | A manager cannot approve a refund when the fan's verified email matches the manager's ... | Threat model v1 section 4; P2, FR-25 |
+| SR-60 | A partner contract with a club takes effect only after that club's manager confirms ... | Threat model v1 section 4; P2, FR-31 |
+| SR-61 | Queue messages carry no personal data; the email sender gets the rendered email for ... | Threat model v1 section 4; P10, D8, ADR-20, ADR-22 |
+| SR-62 | The model's context holds only the current session's turns; the chat service role ... | Threat model v1 section 4; P6, AI-07 |
+| SR-63 | The scoped chat token is bound to the fan and the chat session, has audience ... | Threat model v1 section 4; P6, P5, ADR-26 |
+| SR-64 | The refund form in the chat UI loads the order from the API using the fan's session; ... | Threat model v1 section 4; P1, P2, FR-35, D-23 |
+| SR-65 | Every free-text field in a tool result written by someone other than the fan (fixture ... | Threat model v1 section 4; P6, AI-06 |
+| SR-66 | The chatbot never tells a fan to transfer a ticket, pay outside MatchPass, or share a ... | Threat model v1 section 4; P6g, AI-03 |
+| SR-67 | A knowledge-base document goes live only after a second platform admin approves it and ... | Threat model v1 section 4; D7s, P11, SR-36 |
+| SR-68 | The AI evaluation suite (SR-39) runs on every change to code, system prompt, tool ... | Threat model v1 section 4; AI-11, ADR-18 |
+| SR-69 | The chat service enforces a platform-wide ceiling on tokens per minute and spend per ... | Threat model v1 section 4; P6, D-28 |
+| SR-70 | Chat is available only to verified-email accounts; sign-ups are throttled per network ... | Threat model v1 section 4; P4a, P6 |
+| SR-71 | The chat UI asks fans not to share health details; Guardrails PII filtering and a ... | Threat model v1 section 4; P1, P6g, SR-22 |
+| SR-72 | Chat history (D6) uses a named store encrypted with a customer-managed KMS key for ... | Threat model v1 section 4; D6, F1-02 |
+| SR-73 | On handoff the fan can share the current session's transcript with the support agent; ... | Threat model v1 section 4; P6, FR-36 |
+| SR-74 | Alerts fire within 5 minutes on: 3 or more ownership failures from one chat token, a ... | Threat model v1 section 4; P6, ADR-17, SR-24 |
+| SR-75 | Retrieval queries (the fan's question sent to Titan embeddings) are treated as ... | Threat model v1 section 4; P6, C5 |
+| SR-76 | Model inference outside eu-west-2 is allowed only through the EU geographic inference ... | Threat model v1 section 4; E6, X-02, ADR-28, D-25 |
+| SR-77 | Audit records are written with unique keys and conditional writes so no record can be ... | Threat model v1 section 4; D4, P5, TB7 |
+| SR-78 | Each audit record holds actor ID, authentication method including step-up, club, ... | Threat model v1 section 4; D4, FR-37 |
+| SR-79 | Logs use a schema with allow-listed fields; error responses show a generic message and ... | Threat model v1 section 4; P5, P6, CloudWatch |
+| SR-80 | CI reaches AWS only through OIDC federation; pull-request workflows use a read-only ... | Threat model v1 section 4; TB8, ADR-18 |
+| SR-81 | Coding agents hold no cloud, production or secret credentials and cannot approve or ... | Threat model v1 section 4; TB8, AI-10 |
+| SR-82 | Dependencies are pinned by lockfile and base images by digest; each image ships with a ... | Threat model v1 section 4; TB8, ECR |
+| SR-83 | EKS admits only images from MatchPass ECR signed by the pipeline key; pods run under ... | Threat model v1 section 4; EKS, ADR-23 |
+| SR-84 | Every namespace has a default-deny network policy with explicit allows. | Threat model v1 section 4; EKS |
+| SR-85 | Each workload has its own IAM role with no wildcard actions on data services; KMS key ... | Threat model v1 section 4; AWS control plane |
+| SR-86 | VPC endpoint policies allow only resources in MatchPass's AWS organisation (Must); NAT ... | Threat model v1 section 4; VPC, ADR-13 |
+| SR-87 | Organisation SCPs deny actions outside EU regions (except global services), disabling ... | Threat model v1 section 4; AWS organisation |
+| SR-88 | Account-level S3 Block Public Access is on in every account, with AWS Config rules ... | Threat model v1 section 4; AWS accounts |
+| SR-89 | Terraform state holds no secrets (RDS-managed master password, secrets created outside ... | Threat model v1 section 4; TB8, ADR-08 |
+| SR-90 | Demo hostnames live in a zone inside the demo account and are destroyed with it; the ... | Threat model v1 section 4; TB9, ADR-19 |
+| SR-91 | The always-on local Cognito pool has self sign-up off (invitation only) and its issuer ... | Threat model v1 section 4; TB9, D-20 |
+| SR-92 | A match-day DDoS runbook exists; SSE connections are capped per fan and per node. | Threat model v1 section 4; Edge, P8 |
+| SR-93 | A data protection impact assessment covers special-category and AI processing, and a ... | Threat model v1 section 4; Product, FR-33 |
+| SR-94 | Clubs see a per-club pseudonymous fan ID, not the platform-wide one. | Threat model v1 section 4; P2, FR-08 |
+| SR-95 | The AI kill switch and the incident playbooks in section 9 are exercised every quarter ... | Threat model v1 section 4; Operations |
+| SR-96 | Documented, tested procedures exist to rotate the ticket-signing key, the webhook ... | Threat model v1 section 4; D5, partner API |
+| SR-97 | Security Hub runs the CIS AWS Foundations Benchmark and AWS Foundational Security Best ... | Threat model v1 section 4; AWS accounts, EKS, ADR-17 |
+| SR-98 | Security-relevant application logs (authentication, authorisation failures, chat guard ... | Threat model v1 section 4; CloudWatch, TB7 |
+| SR-99 | `main` is protected now: changes only through pull requests, required status checks ... | Threat model v1 section 4; GitHub repository, SR-25 |
+| SR-100 | Seat availability is shown to fans, partners and the chatbot only as bands (available, ... | Threat model v1 section 4; P5, FR-10, FR-29, AI-06 |
+| SR-101 | Platform admins and content publishers sign in with a passkey or security key ... | Threat model v1 section 4; P4b, ADR-11, D-17 |
+| SR-102 | A separate content-publisher role drafts and publishes knowledge-base documents; ... | Threat model v1 section 4; P2, P5, Appendix A roles matrix, SR-36 |
+| SR-103 | Audit records carry IDs, action types, club, result and the fields in SR-78, never ... | Threat model v1 section 4; D4, FR-37, FR-38 |
+| SR-104 | A turnstile refuses offline validation when its revocation list is more than 10 ... | Threat model v1 section 4; Partner devices, FR-32, D-15, SR-54 |
 
 ## Infrastructure needs
 
@@ -225,6 +306,7 @@ ADR-01, ADR-04 and ADR-05 are superseded, so requirements trace to ADR-23, ADR-2
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2 | 2026-12-07 | Requirements v1.8: D-30 to D-45 and SR-40 to SR-104 mapped to the threat model and the amended architecture; ADR-29 and ADR-30 counted. |
 | 2.1 | 2026-12-07 | D-26 to D-29 added. |
 | 2.0 | 2026-12-06 | Rebuilt for v2: covers decisions, data requirements, security requirements and infrastructure needs as well as FR and NFR; generated and checked by script. |
 | 0.2 | 2026-12-06 | Requirements v1.3: NFR-18 and NFR-20 reworded for deployment profiles (D-18); NFR-25 and NFR-26 added. |

@@ -998,6 +998,7 @@ This document is a draft for Owais's decision. Signing records that the threat m
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.0.2 | 2026-12-07 | HB-01 to HB-16 applied to the architecture v2 files (architecture v2.1). |
 | 1.0.1 | 2026-12-07 | Hand-backs approved; HB-17 to HB-26 applied in requirements.md v1.8 and security-review.md. |
 | 1.0 | 2026-12-07 | Step 10: hand-backs HB-01 to HB-28; sign-off box. R-04 to R-15 treatments approved and R-08 accepted by Owais. Draft for sign-off. |
 | 0.7 | 2026-12-07 | Steps 7 to 9: test plan ST-01 to ST-57 and pen tests PT-01 to PT-07 (every Must has a test; none run); risk register R-01 to R-15; detection use cases DU-01 to DU-16; playbooks PB-01 to PB-09; kill switch K1 to K4. Round 5 decisions recorded: CH-15, CH-22, CH-25, CH-27; SR-101 to SR-104 added. |

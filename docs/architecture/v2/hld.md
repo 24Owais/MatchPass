@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.1 (draft) |
+| **Version** | 2.2 (draft) |
 | **Status** | Draft for review. Supersedes [docs/hld.md](../../hld.md) v0.4. |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.5; decisions in [adr.md](adr.md) |
@@ -146,11 +146,11 @@ flowchart LR
 | Fan front end | S3 and CloudFront | Nothing (static) | Never enforces rules; WAF bot control on sale routes | ADR-07 | FR-10, FR-11, FR-14, FR-21, NFR-04, NFR-14, NFR-15, NFR-23 |
 | Admin portal | S3 and CloudFront, own domain | Nothing (static) | Staff pool only; MFA; short sessions; never linked from the fan site | ADR-07 | FR-23 to FR-28, SR-07 |
 | Virtual waiting room | Edge, in front of checkout | Signed queue tokens | Checkout refuses requests without a valid token | ADR-09 | FR-21, NFR-06, SR-13 |
-| Identity | Cognito: fan pool and staff pool | Users, MFA, role and club claims | TOTP for all staff; no self sign-up for staff; nobody assigns their own role | ADR-11 | FR-01 to FR-06, SR-05 to SR-08, SR-27, D-07, D-17 |
+| Identity | Cognito: fan pool and staff pool | Users, MFA, role and club claims | TOTP for club staff; passkeys or security keys for platform admins and content publishers; role and club claims set only from the database; each API accepts only its own pools' issuers; no self sign-up for staff; nobody assigns their own role | ADR-11 | FR-01 to FR-06, SR-05 to SR-08, SR-27, SR-40, SR-41, SR-45, SR-91, SR-101, SR-102, D-07, D-17, D-43 |
 | Back-end API | EKS | All business logic | Deny by default; club and fan from the token; ownership check; price from the database; audit every action | ADR-20, ADR-23 | FR-04, FR-07 to FR-32, FR-37, SR-01 to SR-04, SR-09 to SR-11, SR-14, SR-28 |
 | Live updates | EKS, inside the back-end API (server-sent events) | Open streams only | Stream bound to the fan's session; one-way; plain text only | ADR-24 | FR-21, FR-33, SR-33 |
-| Partner API | API Gateway, VPC link to the back-end API | Partner keys, usage plans | Read-only; contracted clubs only; no personal data; enumeration alarms | ADR-03 | FR-29 to FR-32, NFR-05, SR-16 to SR-18 |
-| Chat service | EKS (own namespace and IAM role) | Chat sessions, redacted transcripts | Scoped token only; five read-only tools; Guardrails on input, retrieved text, tool results and output; fails closed | ADR-12, ADR-26 | FR-33 to FR-36, NFR-22, SR-19 to SR-22, SR-30 to SR-39, D-03, D-22, D-23 |
+| Partner API | API Gateway, VPC link to the back-end API | Partner keys, usage plans | Read-only; contracted clubs only; no personal data; enumeration alarms; partner identity only on its own listener; availability in bands; offline checks with a public key and revocation list | ADR-03, ADR-30 | FR-29 to FR-32, NFR-05, SR-16 to SR-18, SR-46, SR-54, SR-100, SR-104 |
+| Chat service | EKS (own namespace and IAM role) | Chat sessions, redacted transcripts | Scoped token bound to the chat session; five read-only tools; Guardrails on input, retrieved text, tool results and output; fails closed; no memory across sessions; platform-wide ceiling and kill switch K1 to K4 (runtime flags in AWS AppConfig); per-turn audit metadata | ADR-12, ADR-26 | FR-33 to FR-36, NFR-22, SR-19 to SR-22, SR-30 to SR-39, SR-62 to SR-69, SR-74, D-03, D-22, D-23, D-32 |
 | Guardrails | Bedrock Guardrails, eu-west-2 | Guardrail policy (version-pinned) | Prompt-attack filter high; denied topics; PII filter; contextual grounding on answers | ADR-12 | SR-21, SR-32 |
 | Knowledge base | Bedrock Knowledge Bases with a vector store, eu-west-2 | Policy chunks and embeddings | Club, audience and status metadata; filter built server-side | ADR-27 | FR-33, SR-31, SR-36 |
 | Model service | Bedrock: Claude (EU inference profile), Titan embeddings (eu-west-2) | Nothing stored by MatchPass | Allow-listed, pinned model IDs; invocation logging off | ADR-28 | NFR-11, SR-34, SR-36, SR-37, D-25 |
@@ -161,21 +161,25 @@ flowchart LR
 | Retention jobs | EKS scheduled jobs | Nothing | Delete on schedule and audit each deletion | ADR-20 | FR-39, NFR-12 |
 | Database | RDS PostgreSQL, Multi-AZ in production | Structured data and the outbox | `club_id` and RLS on every club-owned table; TLS required; no public access | ADR-02 | FR-07, FR-08, NFR-01, NFR-07, NFR-13, SR-03, SR-23 |
 | File store | S3, private | Uploads, seating plans | Block public access; per-club prefixes; signed links only; endpoint required | ADR-07, ADR-13 | FR-15, FR-16, SR-15 |
-| Audit log | S3 Object Lock in the log-archive account | Audit records | Compliance mode; write-only role from production; Athena for search | ADR-06 | FR-37, FR-38, NFR-09, NFR-10, D-09, D-21, D-24 |
+| Audit log | S3 Object Lock in the log-archive account | Audit records | Compliance mode; write-only role from production; unique keys with conditional writes; hash chain; IDs only; listed actions fail closed; Athena for search | ADR-06 | FR-37, FR-38, NFR-09, NFR-10, D-09, D-21, D-24 |
 | Keys and secrets | KMS, Secrets Manager | Keys, credentials, webhook secret | Customer-managed keys; rotation; least privilege per secret | ADR-15 | SR-23 |
 | Network | VPC, three subnet tiers, NAT, VPC endpoints | Routes | Isolated data tier; endpoints for every AWS service used | ADR-13 | SR-23, NFR-02 |
 | DNS, certificates and email domain | Route 53, ACM, SES | Three domains, sending domain | TLS everywhere; DNSSEC on the public zone; SPF, DKIM and DMARC at enforcement | ADR-14 | FR-23, FR-40, SR-26 |
 | Monitoring | CloudWatch, CloudTrail, GuardDuty, Security Hub, Config | Logs, metrics, alarms | Alerts within 5 minutes on the SR-24 events | ADR-17 | NFR-17, SR-24 |
-| Build and delivery | ECR, CI pipeline | Images, pipeline | Five scanner types block merges; images scanned and signed | ADR-18 | SR-25 |
+| Build and delivery | ECR, CI pipeline | Images, pipeline | Five scanner types block merges; OIDC only; read-only plan role on pull requests; images signed with an SBOM and verified at admission; protected main | ADR-18, ADR-23 | SR-25, SR-80 to SR-83, SR-99 |
 | Cost and tags | AWS Budgets, default tags | Budgets | Tags on every resource; demo budget with alerts | ADR-19 | NFR-18, NFR-25, AS-08 |
 | Infrastructure as code | Terraform, state per profile account | State | Same modules in every profile; tfvars allow-list | ADR-08, ADR-10 | NFR-20, SR-29, D-18, D-19 |
 | Payment provider (external) | Hosted checkout in test mode | Card data | Card data never reaches MatchPass; signed webhooks | ADR-20 | FR-11, FR-27, SR-14, D-14 |
+| Chat history store (D6) | S3 bucket in the AI zone, eu-west-2 | Redacted transcripts | Customer-managed KMS key for personal data; only the chat service writes and only the security role reads; lifecycle expiry at 30 days with expiry events audited; a transcript the fan shares on handoff is copied into the support case, never read from D6 by the back-end API | ADR-26 | SR-22, SR-72, SR-73, D-27, D-35 |
+| Kill switch flags | AWS AppConfig feature flags | K1 tools off, K2 chat off | Read by the back-end API and chat service; change audited; no deploy needed; K3 is an SCP held by the break-glass role, K4 a rollback script | ADR-26, ADR-29 | SR-69, SR-95 |
+| Organisation guardrails | AWS Organizations | SCPs, break-glass role | Deny non-EU regions, logging changes and IAM users with keys; root MFA; break-glass alerted | ADR-29 | SR-76, SR-87, SR-88 |
+| Ticket and chat-token signing keys | KMS asymmetric keys | Signing keys | Ticket codes verified with the public key on turnstiles; chat tokens bound to fan and session; rotation drill | ADR-15, ADR-30 | SR-54, SR-63, SR-96 |
 
 ## 4. Club isolation
 
 ![Club isolation](diagrams/06-club-isolation.png)
 
-Club isolation is checked in four independent places, so one mistake is not enough to leak data: the API reads the club from the verified token, the route check compares any club in the path with the token, RLS filters every query on `app.club_id`, and S3 access is limited to the club's prefix through IAM and signed URLs. A mismatch returns not-found to the caller and raises an audit record and an alert (D-16, SR-02). The chatbot gets the same treatment because its tools call the same API with a token for the same fan (SR-30). Partners map to a list of contracted clubs (SR-16). The cross-club test suite runs on every pull request and blocks the merge on failure (NFR-01).
+Club isolation is checked in four independent places, so one mistake is not enough to leak data: the API reads the club from the verified token, the route check compares any club in the path with the token, RLS filters every query on `app.club_id`, and S3 access is limited to the club's prefix through IAM and signed URLs. A mismatch returns not-found to the caller and raises an audit record and an alert (D-16, SR-02). The chatbot gets the same treatment because its tools call the same API with a token for the same fan (SR-30). Partners map to a list of contracted clubs (SR-16). The cross-club test suite runs on every pull request and blocks the merge on failure (NFR-01). Jobs that must work across clubs (outbox relay, webhook receiver, retention, reports, multi-club partner calls) have their own database roles with no `BYPASSRLS`: they call audited functions that return IDs only, then read under the club's RLS context (D-33, SR-42), as the lower row of the diagram shows.
 
 ## 5. Key flows
 
@@ -248,5 +252,6 @@ NFR-13 sets RPO 15 minutes and RTO 4 hours for production. RDS point-in-time rec
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2 | 2026-12-07 | Threat model v1 hand-backs: identity, partner API, chat service, audit log and delivery rows updated; chat history store, kill switch flags, organisation guardrails and signing keys added; club isolation system paths described. |
 | 2.1 | 2026-12-07 | Simplified Mermaid version of the runtime view added. |
 | 2.0 | 2026-12-06 | New in architecture v2: runtime view with three subnet tiers, AI zone, VPC endpoints and the log-archive account; component catalogue with decisions and requirement IDs; Lambda, SQS and live updates added; deployment profiles table, production against demo, setting by setting. |

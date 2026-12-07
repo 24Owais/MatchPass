@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 1.2 (draft) |
+| **Version** | 1.3 (draft) |
 | **Status** | Draft for review |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](requirements/requirements.md) v1.3 (D-18 to D-21, D-24, NFR-18, NFR-20, NFR-25, NFR-26, SR-29); journeys in [journeys.md](journeys.md); deployment profiles in [architecture v2](architecture/v2/hld.md#6-deployment-profiles) |
@@ -53,9 +53,9 @@ If a step fails live, say so, move to the same step in the recorded walkthrough 
 - [ ] No resources tagged `Profile=demo` remain from an earlier run (NFR-25).
 - [ ] Service quotas in the region cover the cluster nodes, NAT gateway and load balancer.
 - [ ] Bedrock model access and the guardrail are enabled in the demo region.
-- [ ] The demo domain resolves and the certificates are valid for at least 7 days.
+- [ ] The demo domain resolves from the zone inside the demo account and the certificates are valid for at least 7 days; the last leftovers check found no dangling DNS records (SR-90).
 - [ ] Payment provider keys are in test mode (D-14) and stored in Secrets Manager, not in files.
-- [ ] Test accounts exist in the seed data: one fan, one Brennock Rovers agent and manager, one platform admin; staff accounts have TOTP enrolled on the presenter's phone.
+- [ ] Test accounts exist in the seed data: one fan, one Brennock Rovers agent and manager, one platform admin; club staff have TOTP enrolled on the presenter's phone and the platform admin a passkey on the presenter's device (D-43). Staff accounts are created at deploy with random passwords and destroyed at teardown; no credentials are kept in the repository or this plan (CH-28).
 - [ ] The recorded walkthrough is downloaded to the presenting laptop and plays offline.
 - [ ] The showcase site is up.
 
@@ -118,6 +118,7 @@ Teardown needs Owais's go-ahead for that run, like creation.
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.3 | 2026-12-07 | Threat model v1 hand-back HB-16: demo staff accounts and passkey; demo DNS zone and dangling-record check. |
 | 1.2 | 2026-12-07 | Audit log location brought in line with D-24: the audit bucket lives in the log-archive account, not the demo account (smoke test 8, teardown 2 and 3). |
 | 1.1 | 2026-12-07 | Presentation only: unified header table and fictional note; link to the v2 deployment profiles added. |
 | 1.0 | 2026-12-06 | First version: timeline, live script, pre-flight checks, smoke test, fallback, teardown and cost check (gap G-16; D-18, NFR-26). |

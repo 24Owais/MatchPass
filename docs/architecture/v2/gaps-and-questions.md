@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.1 (draft) |
+| **Version** | 2.2 (draft) |
 | **Status** | Draft for review. New in v2; takes over the open items from the v1 gap lists (DFD G1 to G6, traceability gaps 1 and 2). |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.5; AWS documentation read on 2026-12-06 |
@@ -32,6 +32,8 @@ IDs use the prefix GQ so they do not collide with gap numbers used elsewhere in 
 | GQ-14 | Fan deletion and personal data in chat history and audit records | Question | Closed by D-29: audit records keep the fan ID until expiry | Nothing |
 | GQ-15 | When the chatbot is built | Question | Closed by D-22 | Nothing |
 | GQ-16 | Long-lived server-sent event connections through CloudFront and the ALB | Check | Open | ADR-24 |
+| GQ-17 | Diagram 02 (Level 1) does not draw TB8 and TB9; they are in diagram 11 | Gap | Accepted as drawn: Level 1 stays readable | Nothing |
+| GQ-18 | Backup responder for security alerts not named | Question | Open (requirements Q6, threat model CH-26) | Playbooks in the threat model |
 
 ## Details
 
@@ -128,5 +130,6 @@ ADR-24 needs long-lived responses. Check the ALB idle timeout, CloudFront respon
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2 | 2026-12-07 | GQ-17 and GQ-18 added from the threat model v1 hand-backs. |
 | 2.1 | 2026-12-07 | GQ-05, GQ-06, GQ-12 and GQ-14 closed by D-26 to D-29. |
 | 2.0 | 2026-12-06 | New in architecture v2. |

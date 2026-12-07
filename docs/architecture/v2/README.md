@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.0 (draft) |
+| **Version** | 2.1 (draft) |
 | **Status** | Draft for review. Supersedes the v1 architecture files in [docs/](../../) (dfd.md, hld.md, adr.md, data-model.md, journeys.md, traceability.md), which are kept unchanged apart from a "Superseded by v2" line. |
 | **Date** | 2026-12-06 |
 | **Based on** | [requirements.md](../../requirements/requirements.md) v1.5, [security-review.md](../../requirements/security-review.md) |
@@ -27,6 +27,7 @@
 | ADRs for the services that had none (Cognito, network, keys, scanner, monitoring, email, CI, budgets, profiles) | Every service traces to a decision | ADR-10 to ADR-19 |
 | AI zone drawn as its own trust boundary; Bedrock as an external entity in Level 0 | Model output is untrusted; the model service is outside MatchPass | DFD Level 0, Level 1, Level 2 AI assistant |
 | Diagrams as editable draw.io files with PNG previews, one palette | Presentation standard | Diagrams below |
+| v2.1: threat model v1 hand-backs applied (TB8, TB9, system paths, passkeys and content publisher, signed ticket codes, AI kill switch, ADR-29, ADR-30) | Owais approved the hand-backs on 2026-12-07 | [threat model v1](../../security/2026-12-07_threat-model_v1.md) section 10 |
 | Chatbot built now, alongside the core | Owais's decision | D-22 |
 
 ## Files
@@ -41,7 +42,7 @@
 | [gaps-and-questions.md](gaps-and-questions.md) | Open gaps and questions, including data residency of the AI models |
 | [traceability.md](traceability.md) | Every requirement and decision mapped to at least one artefact |
 | [threat-model-handover.md](threat-model-handover.md) | Ordered input for the threat-model session, AI path first |
-| [diagrams/](diagrams/) | Ten .drawio files with PNG previews; generator scripts in [diagrams/src](diagrams/src/) |
+| [diagrams/](diagrams/) | Eleven .drawio files with PNG previews; generator scripts in [diagrams/src](diagrams/src/) |
 | [src/traceability.py](src/traceability.py) | Generates the traceability tables and fails if any requirement or decision has no artefact |
 
 ## Diagrams
@@ -58,6 +59,7 @@
 | 08 | [Cross-club request refused](diagrams/08-seq-cross-club-refused.png) | hld.md |
 | 09 | [Chatbot refuses an injection](diagrams/09-seq-chatbot-refusal.png) | hld.md |
 | 10 | [Buying a ticket](diagrams/10-seq-buy-ticket.png) | hld.md |
+| 11 | [Delivery and profile boundaries](diagrams/11-delivery-and-profiles.png) | dfd.md |
 
 Every diagram was rendered with the draw.io viewer and checked by script for overlapping labels and shapes before this version was published.
 
