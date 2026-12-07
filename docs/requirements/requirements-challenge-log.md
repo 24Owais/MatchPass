@@ -1,6 +1,6 @@
 # Requirements challenge log (enterprise architect)
 
-> Fictional company, fake data only. Review of [requirements.md](requirements.md) v1 before design (TOGAF: Requirements Management, before Phase B). Status: **not signed off**.
+> Fictional company, simulated data. Review of [requirements.md](requirements.md) v1 before design (TOGAF: Requirements Management, before Phase B). Status: **not signed off**.
 
 ## What was checked
 

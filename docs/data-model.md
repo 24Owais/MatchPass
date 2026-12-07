@@ -1,15 +1,21 @@
 # Logical data model
 
-> Fictional company for training purposes. Fake data only. Version 0.1 (draft), 2026-12-06. Based on [requirements.md](requirements/requirements.md) v1.2 and the data inventory in Appendix B.
+| | |
+| --- | --- |
+| **Version** | 0.1 (draft) |
+| **Status** | Superseded by v2 as the entity list: see [architecture/v2/data-catalogue.md](architecture/v2/data-catalogue.md). The logical model below stays valid. |
+| **Date** | 2026-12-06 |
+| **Based on** | requirements.md v1.2; Appendix B data inventory |
+| **Owner** | Owais |
+
+> Fictional company, simulated data.
 
 **Rule:** every club-owned record carries `club_id` (FR-07). It is set by the server from the fixture or the staff member's login, never from the request, and every table that has it is protected by PostgreSQL row-level security (NFR-01, ADR-02). Fans are shared across clubs (FR-08), so `FAN` has no `club_id`; a club only reaches a fan through its own orders, listings and requests (FR-09).
 
-**Legend:** 🔑 PK primary key · FK foreign key · `club_id` = tenant key (RLS) · classification: Pub public, Per personal, Spec special category (health), Com commercial confidential, Sec security.
+**Legend:** PK primary key; FK foreign key; `club_id` = club key (RLS); classification: Pub public, Per personal, Spec special category (health), Com commercial confidential, Sec security.
 
 ```mermaid
----
-title: "Logical data model (v0.1, 2026-12-06). club_id = tenant key on every club-owned record. Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 erDiagram
     CLUB ||--o{ STAFF_ACCOUNT : employs
     CLUB ||--o{ FIXTURE : runs
@@ -53,35 +59,35 @@ erDiagram
     }
     FIXTURE {
         uuid fixture_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         datetime kickoff_utc "NFR-16"
         bool prices_released "Com until released"
         int purchase_limit "AS-04"
     }
     PRICE_BAND {
         uuid price_band_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid fixture_id FK
         money price "Com"
         int allocation
     }
     SEAT_HOLD {
         uuid hold_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid fixture_id FK
         uuid fan_id FK
         datetime expires_at "FR-12"
     }
     ORDER {
         uuid order_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid fan_id FK
         money total "Com"
         string status "pending, paid, refunded"
     }
     TICKET {
         uuid ticket_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid order_id FK
         uuid fan_id FK "current holder"
         uuid fixture_id FK
@@ -92,14 +98,14 @@ erDiagram
     }
     RESALE_LISTING {
         uuid listing_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid ticket_id FK
         money asking_price "check: <= face_value, NFR-08"
         string status
     }
     REFUND_REQUEST {
         uuid refund_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid ticket_id FK
         uuid fan_id FK
         bool raised_by_chatbot "FR-25"
@@ -108,7 +114,7 @@ erDiagram
     }
     PAYMENT_EVENT {
         string provider_event_id PK "idempotency"
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid order_id FK
         money amount
         string type "paid, failed, refunded"
@@ -122,7 +128,7 @@ erDiagram
     }
     DOCUMENT_GRANT {
         uuid grant_id PK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
         uuid document_id FK
         datetime expires_at
     }
@@ -132,7 +138,7 @@ erDiagram
     }
     PARTNER_CONTRACT {
         uuid partner_id FK
-        uuid club_id FK "tenant key"
+        uuid club_id FK "club key"
     }
     API_KEY {
         uuid key_id PK

@@ -1,6 +1,6 @@
 # Security review of the requirements (AI security engineer)
 
-> Fictional company, fake data only. Review of [requirements.md](requirements.md) v1 and the architect's [challenge log](requirements-challenge-log.md). Owais is the accountable security engineer and makes every risk decision; this review challenges and drafts only. Status: **not signed off**.
+> Fictional company, simulated data. Review of [requirements.md](requirements.md) v1 and the architect's [challenge log](requirements-challenge-log.md). Owais is the accountable security engineer and makes every risk decision; this review challenges and drafts only. Status: **not signed off**.
 
 ## 1. Scope
 

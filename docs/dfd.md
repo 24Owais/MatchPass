@@ -1,19 +1,27 @@
 # Data flow diagrams (Level 0, 1 and 2)
 
-> Fictional company for training purposes. Fake data only. Version 0.4 (draft), 2026-12-06, requirements v1.2. Input for the STRIDE session (KAN-13). Drawn from [requirements.md](requirements/requirements.md): roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
+| | |
+| --- | --- |
+| **Version** | 0.4 (draft) |
+| **Status** | Superseded by v2: see [architecture/v2/dfd.md](architecture/v2/dfd.md). Kept for the record. |
+| **Date** | 2026-12-06 |
+| **Based on** | requirements.md v1.2; roles, data and threats from Appendices A to C |
+| **Owner** | Owais |
+
+> Fictional company, simulated data.
+
+Input for the STRIDE session (KAN-13). Drawn from requirements.md: roles in [Appendix A](requirements/requirements.md#appendix-a-roles-and-access), data in [Appendix B](requirements/requirements.md#appendix-b-data-inventory) and threats T1 to T12 in [Appendix C](requirements/requirements.md#appendix-c-key-threats-t1-to-t12). See [hld.md](hld.md) for the high-level design.
 
 **How to read it.** Rounded boxes are external entities, rectangles are processes, cylinders are data stores. Each shaded zone is a trust level, so every arrow that leaves a zone crosses a trust boundary (TB1 to TB5, defined below). Every flow is numbered (F1, F2, ...) and listed in the table below with what it carries, the boundary it crosses and how it is authenticated. The payment provider is now decided (D-14, hosted checkout, test mode). The upload scanner is still **assumed** (INF-05).
 
-**Legend (all levels):** rounded = external entity · rectangle = process · cylinder = data store · dashed zone = trust level; an arrow leaving a zone crosses that boundary · data classification in brackets: [Pub] public, [Per] personal, [Spec] special category (health), [Com] commercial confidential, [Sec] security.
+**Legend (all levels):** rounded = external entity; rectangle = process; cylinder = data store; dashed zone = trust level; an arrow leaving a zone crosses that boundary; data classification in brackets: [Pub] public, [Per] personal, [Spec] special category (health), [Com] commercial confidential, [Sec] security.
 
 ## Level 0: context
 
 MatchPass as one process, with every outside party and what crosses the edge.
 
 ```mermaid
----
-title: "DFD Level 0, context (v0.4, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart LR
     fan([Fan])
     staff([Club staff<br/>agent, manager])
@@ -36,24 +44,22 @@ flowchart LR
     mp0 -->|"order, transfer, resale, refund emails [Per]"| mail
     mail -->|"emails"| fan
 
-    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
-    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
+    classDef ext fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef proc fill:#f1f3f5,stroke:#343a40,color:#212529
     class fan,staff,mp,partner,pay,mail ext
     class mp0 proc
 ```
 
 ## Level 1: trust boundaries
 
-1. **TB1 Internet → front doors** (fan site, admin portal, partner API): untrusted traffic; WAF, rate limits, authentication.
-2. **TB2 Front doors → back-end API**: every request re-checked for identity, role and club. The front end is never trusted to enforce rules.
-3. **TB3 Back-end API → data stores**: queries always filtered by club; the database enforces it too.
-4. **TB4 Back-end API ↔ chatbot**: everything the model says or asks for is untrusted; it can only call allow-listed actions, as the logged-in fan.
-5. **TB5 Uploaded documents → scanner, chatbot, staff**: uploads are untrusted content and may contain hidden instructions.
+1. **TB1 Internet to front doors** (fan site, admin portal, partner API): untrusted traffic; WAF, rate limits, authentication.
+2. **TB2 Front doors to back-end API**: every request re-checked for identity, role and club. The front end is never trusted to enforce rules.
+3. **TB3 Back-end API to data stores**: queries always filtered by club; the database enforces it too.
+4. **TB4 Back-end API and chatbot**: everything the model says or asks for is untrusted; it can only call allow-listed actions, as the logged-in fan.
+5. **TB5 Uploaded documents to scanner, chatbot, staff**: uploads are untrusted content and may contain hidden instructions.
 
 ```mermaid
----
-title: "DFD Level 1, trust boundaries (v0.4, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart LR
     %% ---------- Untrusted: internet ----------
     subgraph Z0["Untrusted: internet"]
@@ -100,9 +106,9 @@ flowchart LR
     end
 
     fan -->|"F1 HTTPS: browse, buy, resell"| p1
-    fan -->|"F2 password, MFA → fan JWT"| p4a
+    fan -->|"F2 password, MFA; returns fan JWT"| p4a
     staff -->|"F3 HTTPS"| p2
-    staff -->|"F4 password + MFA → staff JWT"| p4b
+    staff -->|"F4 password and MFA; returns staff JWT"| p4b
     partner -->|"F5 HTTPS + API key"| p3
 
     p1 -->|"F6 requests + fan JWT"| p5
@@ -127,64 +133,62 @@ flowchart LR
     p5 <-->|"F23 checkout session / signed webhook"| pay
     p5 -->|"F24 order and refund emails"| mail
 
-    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
-    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
-    classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
+    classDef ext fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef proc fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef store fill:#ffffff,stroke:#343a40,color:#212529
     class fan,staff,partner,pay,mail ext
     class p1,p2,p3,p4a,p4b,p5,p6,p6m,p7 proc
     class d1,d2,d2q,d3,d4,d5,d6,d7 store
-    style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
-    style Z1 fill:#fff9db,stroke:#f08c00,stroke-dasharray: 5 5
-    style Z2 fill:#f3f0ff,stroke:#7048e8,stroke-dasharray: 5 5
-    style Z4 fill:#fff0f6,stroke:#c2255c,stroke-dasharray: 5 5
-    style Z3 fill:#f4fce3,stroke:#5c940d,stroke-dasharray: 5 5
-    style Z5 fill:#ffe3e3,stroke:#c92a2a,stroke-dasharray: 3 3
+    style Z0 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z1 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z2 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z4 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z3 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z5 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
 ```
 
 ## Data flows
 
-| Flow | From → To | Data | Boundary | Authenticated by | Threats |
+| Flow | From, to | Data | Boundary | Authenticated by | Threats |
 | --- | --- | --- | --- | --- | --- |
-| F1 | Fan → P1 | Page requests, orders, resale listings | TB1 | TLS; WAF bot control and rate limits | T5 |
-| F2 | Fan → P4a | Email, password, optional MFA; returns fan JWT | TB1 | Cognito; breached-password checks | T6 |
-| F3 | Staff → P2 | Admin portal requests | TB1 | TLS; WAF; separate address | T7 |
-| F4 | Staff → P4b | Password + required MFA; returns staff JWT with role and club | TB1 | Cognito, MFA required | T7 |
-| F5 | Partner → P3 | Availability and ticket validation requests | TB1 | Per-partner API key, usage plan | T8 |
-| F6 | P1 → P5 | All fan API calls | TB2 | Fan JWT verified on every request; fan ID from token | T1, T2, T9 |
-| F7 | P2 → P5 | All staff API calls | TB2 | Staff JWT verified; role and club ID from token, never the request | T1, T7 |
-| F8 | P3 → P5 | Read-only partner calls | TB2 | Partner ID mapped from key; scoped to contracted clubs | T1, T8 |
-| F9 | P5 → P6 | Fan's chat message (arrives at P5 over F6) | TB2 → TB4 | Scoped token, allow-listed routes only, 15 min (ADR-05) | T3 |
-| F10 | P6 ↔ P6m | Prompt, policy context, model reply | TB4 | IAM role; Guardrails on input and output | T3, T4 |
-| F11 | P6 → D7 | Policy documents (no personal data) | TB4 | IAM role, read-only | T4 |
-| F12 | P6 → D6 | Chat transcript, no secrets or payment data | TB4 | IAM role, write-only | Gap G4 |
-| F13 | P6 → P5 | Allow-listed actions: read own orders, request refund | TB4 → TB2 | The scoped token from F9, nothing more (SR-19) | T3 |
-| F14 | P5 ↔ D1 | Fans, orders, tickets, listings, refunds, fixtures, sales | TB3 | DB creds from D5; RLS keyed to session club ID | T1, T2 |
-| F15 | P5 ↔ D2 | Documents; short-lived signed URLs | TB3 | IAM role limited to the club prefix | T1, T12 |
-| F16 | Fan → D2q | Accessibility evidence, ID documents | TB1 → TB5 | Signed upload URL issued by P5, one object, short expiry | T4, Gap G3 |
-| F17 | D2q → P7 | Uploaded file | TB5 | IAM role | T4 |
-| F18 | P7 → D2 | Clean file moved to club prefix | TB5 → TB3 | IAM role | T4 |
-| F19 | D2 → Staff | Document download | TB3 → TB1 | Signed URL issued after role and club check | T1, T4 |
-| F20 | P5 → D3 | Sales and resale events, tagged with club ID | TB3 | Same DB role and RLS as D1 (ADR-04) | G5 closed |
-| F21 | P5 → D4 | Audit records | TB3 | Write-only role; nobody can update or delete | T10 |
-| F22 | P5 → D5 | Database creds, signing keys | TB3 | IAM role per service | T11 |
-| F23 | P5 ↔ E4 | Checkout session out; payment result webhook in | TB1 | Provider API key from D5; webhook signature check | Gap G1, SR-14 |
-| F24 | P5 → E5 | Transactional emails to fans [Per] | TB1 | Sending domain with SPF, DKIM, DMARC; no ticket codes in email body | FR-40 |
+| F1 | Fan to P1 | Page requests, orders, resale listings | TB1 | TLS; WAF bot control and rate limits | T5 |
+| F2 | Fan to P4a | Email, password, optional MFA; returns fan JWT | TB1 | Cognito; breached-password checks | T6 |
+| F3 | Staff to P2 | Admin portal requests | TB1 | TLS; WAF; separate address | T7 |
+| F4 | Staff to P4b | Password + required MFA; returns staff JWT with role and club | TB1 | Cognito, MFA required | T7 |
+| F5 | Partner to P3 | Availability and ticket validation requests | TB1 | Per-partner API key, usage plan | T8 |
+| F6 | P1 to P5 | All fan API calls | TB2 | Fan JWT verified on every request; fan ID from token | T1, T2, T9 |
+| F7 | P2 to P5 | All staff API calls | TB2 | Staff JWT verified; role and club ID from token, never the request | T1, T7 |
+| F8 | P3 to P5 | Read-only partner calls | TB2 | Partner ID mapped from key; scoped to contracted clubs | T1, T8 |
+| F9 | P5 to P6 | Fan's chat message (arrives at P5 over F6) | TB2 to TB4 | Scoped token, allow-listed routes only, 15 min (ADR-05) | T3 |
+| F10 | P6 and P6m | Prompt, policy context, model reply | TB4 | IAM role; Guardrails on input and output | T3, T4 |
+| F11 | P6 to D7 | Policy documents (no personal data) | TB4 | IAM role, read-only | T4 |
+| F12 | P6 to D6 | Chat transcript, no secrets or payment data | TB4 | IAM role, write-only | Gap G4 |
+| F13 | P6 to P5 | Allow-listed actions: read own orders, request refund | TB4 to TB2 | The scoped token from F9, nothing more (SR-19) | T3 |
+| F14 | P5 and D1 | Fans, orders, tickets, listings, refunds, fixtures, sales | TB3 | DB creds from D5; RLS keyed to session club ID | T1, T2 |
+| F15 | P5 and D2 | Documents; short-lived signed URLs | TB3 | IAM role limited to the club prefix | T1, T12 |
+| F16 | Fan to D2q | Accessibility evidence, ID documents | TB1 to TB5 | Signed upload URL issued by P5, one object, short expiry | T4, Gap G3 |
+| F17 | D2q to P7 | Uploaded file | TB5 | IAM role | T4 |
+| F18 | P7 to D2 | Clean file moved to club prefix | TB5 to TB3 | IAM role | T4 |
+| F19 | D2 to Staff | Document download | TB3 to TB1 | Signed URL issued after role and club check | T1, T4 |
+| F20 | P5 to D3 | Sales and resale events, tagged with club ID | TB3 | Same DB role and RLS as D1 (ADR-04) | G5 closed |
+| F21 | P5 to D4 | Audit records | TB3 | Write-only role; nobody can update or delete | T10 |
+| F22 | P5 to D5 | Database creds, signing keys | TB3 | IAM role per service | T11 |
+| F23 | P5 and E4 | Checkout session out; payment result webhook in | TB1 | Provider API key from D5; webhook signature check | Gap G1, SR-14 |
+| F24 | P5 to E5 | Transactional emails to fans [Per] | TB1 | Sending domain with SPF, DKIM, DMARC; no ticket codes in email body | FR-40 |
 
 ## Level 2: payment and ticket issue (riskiest path 1)
 
 Zooms into P5 for checkout. Risks: free tickets from forged webhooks (G1), oversells (NFR-07), cross-club records (NFR-01).
 
 ```mermaid
----
-title: "DFD Level 2, checkout and payment webhook (v0.4, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart LR
     subgraph Z0["Untrusted: internet"]
         fan([E1 Fan])
         pay([E4 Payment provider])
     end
     subgraph Z2["TB2 app: back-end API"]
-        p51["5.1 Checkout<br/>limit + hold seats"]
+        p51["5.1 Checkout<br/>limit and hold seats"]
         p52["5.2 Create checkout session<br/>price from DB"]
         p53["5.3 Webhook receiver<br/>verify signature, idempotency key"]
         p54["5.4 Confirm order<br/>amount, currency, order match"]
@@ -211,20 +215,22 @@ flowchart LR
     p53 --> p54
     p54 -->|"L2-7 compare to pending order"| dord
     p54 --> p55
-    p55 -->|"L2-8 tickets + codes"| dtk
+    p55 -->|"L2-8 tickets and codes"| dtk
     p55 -->|"L2-9 release hold"| dh
     p56 -->|"L2-10 expired holds released"| dh
-    p53 & p54 & p55 -->|"L2-11 audit"| aud
+    p53 -->|"L2-11 audit, from 5.3 to 5.5"| aud
+    p54 --> aud
+    p55 --> aud
 
-    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
-    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
-    classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
+    classDef ext fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef proc fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef store fill:#ffffff,stroke:#343a40,color:#212529
     class fan,pay ext
     class p51,p52,p53,p54,p55,p56 proc
     class dh,dord,dtk,devt,dk,aud store
-    style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
-    style Z2 fill:#f3f0ff,stroke:#7048e8,stroke-dasharray: 5 5
-    style Z3 fill:#f4fce3,stroke:#5c940d,stroke-dasharray: 5 5
+    style Z0 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z2 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z3 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
 ```
 
 | Control | Flow | Requirement |
@@ -240,16 +246,14 @@ flowchart LR
 Zooms into P6. Risks: prompt injection (T3), poisoned content (T4), the chatbot acting beyond the fan (D-03).
 
 ```mermaid
----
-title: "DFD Level 2, chatbot (v0.4, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart LR
     subgraph Z0["Untrusted: internet"]
         fan([E1 Fan])
     end
     subgraph Z2["TB2 app"]
         p5["P5 Back-end API"]
-        tok["5.7 Token exchange<br/>fan JWT → scoped chatbot token"]
+        tok["5.7 Token exchange<br/>fan JWT to scoped chatbot token"]
     end
     subgraph Z4["TB4 chatbot: model output untrusted"]
         p61["6.1 Input guard<br/>Guardrails, size limits"]
@@ -276,15 +280,15 @@ flowchart LR
     p66 -->|"C9 reply"| fan
     p66 -->|"C10 redacted transcript"| logs
 
-    classDef ext fill:#fff4e6,stroke:#d9480f,color:#000
-    classDef proc fill:#e7f5ff,stroke:#1971c2,color:#000
-    classDef store fill:#ebfbee,stroke:#2f9e44,color:#000
+    classDef ext fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef proc fill:#f1f3f5,stroke:#343a40,color:#212529
+    classDef store fill:#ffffff,stroke:#343a40,color:#212529
     class fan ext
     class p5,tok,p61,p62,p63,p64,p65,p66 proc
     class kb,logs store
-    style Z0 fill:#fff5f5,stroke:#e03131,stroke-dasharray: 5 5
-    style Z2 fill:#f3f0ff,stroke:#7048e8,stroke-dasharray: 5 5
-    style Z4 fill:#fff0f6,stroke:#c2255c,stroke-dasharray: 5 5
+    style Z0 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z2 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
+    style Z4 fill:#ffffff,stroke:#c92a2a,stroke-dasharray: 5 5,color:#c92a2a
 ```
 
 This Level 2 routes chat through the back-end API (closing gap G2): the chatbot never holds the fan's full JWT, only a short-lived token limited to the allow-listed actions (SR-19). Level 1 F9 matches this (ADR-05 accepted).
@@ -323,7 +327,7 @@ Use this as the session worksheet. Letters show which STRIDE categories normally
 
 ## Gaps to raise in the STRIDE session
 
-These came up while drawing the DFD and are not in the T1 to T12 register (Appendix C) yet. Some already have requirements: G1 → SR-14, G2 → SR-19, G3 → SR-15, G5 → AS-08, G6 → FR-32.
+These came up while drawing the DFD and are not in the T1 to T12 register (Appendix C) yet. Some already have requirements: G1 (SR-14), G2 (SR-19), G3 (SR-15), G5 (AS-08), G6 (FR-32).
 
 | # | Gap | STRIDE | Why it matters |
 | --- | --- | --- | --- |

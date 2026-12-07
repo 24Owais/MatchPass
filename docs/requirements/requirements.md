@@ -1,6 +1,6 @@
 # MatchPass release-one requirements
 
-> Fictional company, fake data only (clubs: Brennock Rovers, Ashdane Albion).
+> Fictional company, simulated data (clubs: Brennock Rovers, Ashdane Albion).
 
 | | |
 | --- | --- |
@@ -210,7 +210,7 @@ Nothing here is agreed until Owais says so.
 | NFR-19 | Test data | Only fictional clubs and fake data in every environment; test payments only. | 0 real records | Data review; payment provider in test mode | Must | Agreed | KAN-11, KAN-25 |
 | NFR-20 | Environments | All deployment profiles (D-18) are built from the same Terraform modules and differ only by tfvars; the demo profile is created and destroyed with one command each. | Full demo rebuild < 1 h | Create, smoke test and destroy the demo profile | Must | Agreed | KAN-46 |
 | NFR-21 | Supportability | Support agents can find a fan's account and see its status without seeing club sales. | Matrix rules hold | Role tests | Should | Draft | Roles matrix |
-| NFR-22 | Chatbot quality | Chatbot answers policy questions correctly and says when it doesn't know. | ≥ 90% correct on a 50-question test set | Evaluation set before every release | Could | Draft | KAN-38 |
+| NFR-22 | Chatbot quality | Chatbot answers policy questions correctly and says when it doesn't know. | At least 90% correct on a 50-question test set | Evaluation set before every release | Could | Draft | KAN-38 |
 | NFR-23 | Browser support | Fan site and admin portal work in current Chrome, Edge, Firefox and Safari. | Last 2 versions | Browser test matrix | Should | Draft | new |
 | NFR-24 | Success metric reporting | The success metric is available per fixture and per club. | Within 24 h of each fixture | Report test with seeded data | Should | Agreed | Success metric |
 | NFR-25 | Tagging | Every cloud resource carries the tags Project, Profile, Owner, ManagedBy and DataClass; demo resources also carry ExpiresAt. | 100% of resources | Terraform provider default tags; CI tag check; leftovers check after teardown finds nothing tagged demo | Must | Agreed | new (D-18) |
@@ -334,25 +334,25 @@ Requirements marked `new` have no ticket yet: FR-06, FR-09, FR-12, FR-17, FR-22,
 
 ## Appendix A: Roles and access
 
-Copied from Confluence "Roles and access". ✅ = allowed · 🔒 = own data / own club only · ❌ = never
+Copied from Confluence "Roles and access". Yes = allowed; Own = own data or own club only; No = never.
 
 | Action | Fan | Club agent | Club manager | Partner | Support agent | Platform admin | Auditor |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| View fixtures and public prices | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Buy tickets | 🔒 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| View orders | 🔒 own | 🔒 own club | 🔒 own club | ❌ | 🔒 fan account details only, no club sales | ❌ | read-only, via audit log |
-| List a ticket for resale (face value) | 🔒 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Transfer a ticket | 🔒 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Request a refund (incl. via chatbot) | 🔒 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Approve or reject a refund | ❌ | ❌ | 🔒 own club | ❌ | ❌ | ❌ | ❌ |
-| Set fixtures, prices, allocations | ❌ | ❌ | 🔒 own club | ❌ | ❌ | ❌ | ❌ |
-| View club sales and revenue | ❌ | 🔒 own club | 🔒 own club | ❌ | ❌ | ❌ | ❌ |
-| View accessibility evidence | 🔒 own | 🔒 own club, only when handling that fan's request | 🔒 own club | ❌ | ❌ | ❌ | ❌ |
-| Check availability, validate tickets (API) | ❌ | ❌ | ❌ | 🔒 contracted clubs only | ❌ | ❌ | ❌ |
-| Manage club staff accounts | ❌ | ❌ | 🔒 own club | ❌ | ❌ | ✅ | ❌ |
-| Onboard a club, issue partner API keys | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| Read audit logs | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| Change or delete audit logs | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| View fixtures and public prices | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Buy tickets | Own | No | No | No | No | No | No |
+| View orders | Own | Own club | Own club | No | Fan account details only, no club sales | No | read-only, via audit log |
+| List a ticket for resale (face value) | Own | No | No | No | No | No | No |
+| Transfer a ticket | Own | No | No | No | No | No | No |
+| Request a refund (incl. via chatbot) | Own | No | No | No | No | No | No |
+| Approve or reject a refund | No | No | Own club | No | No | No | No |
+| Set fixtures, prices, allocations | No | No | Own club | No | No | No | No |
+| View club sales and revenue | No | Own club | Own club | No | No | No | No |
+| View accessibility evidence | Own | Own club, only when handling that fan's request | Own club | No | No | No | No |
+| Check availability, validate tickets (API) | No | No | No | Contracted clubs only | No | No | No |
+| Manage club staff accounts | No | No | Own club | No | No | Yes | No |
+| Onboard a club, issue partner API keys | No | No | No | No | No | Yes | No |
+| Read audit logs | No | No | No | No | No | Yes | Yes |
+| Change or delete audit logs | No | No | No | No | No | No | No |
 
 - Platform admins cannot read club sales or fans' orders.
 - Nobody can change or delete the audit log, not even platform admins.
