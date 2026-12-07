@@ -1,12 +1,22 @@
 # Architecture decision records
 
-> Fictional company for training purposes. Version 1.0, 2026-12-06. Based on [requirements.md](requirements/requirements.md) v1.2. All nine accepted by Owais on 2026-12-06. Each recommends one option.
+| | |
+| --- | --- |
+| **Version** | 1.0 |
+| **Status** | Superseded by v2: see [architecture/v2/adr.md](architecture/v2/adr.md), which carries ADR-01 to ADR-09 forward and adds ADR-10 to ADR-28. Kept for the record. |
+| **Date** | 2026-12-06 |
+| **Based on** | requirements.md v1.2 |
+| **Owner** | Owais |
+
+> Fictional company, simulated data.
+
+All nine accepted by Owais on 2026-12-06. Each recommends one option.
 
 | ADR | Decision | Recommendation | Status |
 | --- | --- | --- | --- |
 | ADR-01 | Compute for the back-end API | Amazon EKS | Accepted |
 | ADR-02 | Database and how club separation is enforced | RDS PostgreSQL, shared schema, `club_id` + row-level security | Accepted |
-| ADR-03 | API front door | CloudFront + WAF → ALB for fan/admin; API Gateway for partners only | Accepted |
+| ADR-03 | API front door | CloudFront + WAF to ALB for fan/admin; API Gateway for partners only | Accepted |
 | ADR-04 | Sales events stream | Defer MSK; outbox table in RDS | Accepted |
 | ADR-05 | Chatbot access to data | Through the back-end API with a scoped, short-lived token | Accepted |
 | ADR-06 | Tamper-resistant audit log | S3 Object Lock, compliance mode, 2 years | Accepted |
@@ -53,7 +63,7 @@
 - **Status:** Accepted, 2026-12-06 (Owais).
 - **Options:** (a) browser calls chatbot with the full fan JWT (current Level 1), (b) chat goes through the back-end API, which swaps the JWT for a scoped 15-minute token, (c) chatbot gets read access to the database.
 - **Decision:** **(b)**. Option (c) breaks D-03 and SR-19; (a) leaves a full fan token inside the untrusted zone (G2).
-- **Consequences:** one more hop for chat; Level 1 F9 is redrawn as P1 → P5 → P6.
+- **Consequences:** one more hop for chat; Level 1 F9 is redrawn as P1 to P5 to P6.
 - **Serves:** FR-33 to FR-36, SR-19, D-03.
 
 ## ADR-06 Tamper-resistant audit log

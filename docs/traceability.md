@@ -1,8 +1,18 @@
 # Traceability: requirements to diagrams
 
-> Fictional company for training purposes. Version 0.2 (draft), 2026-12-06. Maps every FR and NFR in [requirements.md](requirements/requirements.md) v1.3 to the diagram elements that serve it.
+| | |
+| --- | --- |
+| **Version** | 0.2 (draft) |
+| **Status** | Superseded by v2: see [architecture/v2/traceability.md](architecture/v2/traceability.md). Kept for the record. |
+| **Date** | 2026-12-06 |
+| **Based on** | requirements.md v1.3 |
+| **Owner** | Owais |
 
-**Where the IDs come from:** J-xx = [journeys.md](journeys.md) · L0 / P, D, E, F = [dfd.md](dfd.md) Level 0 and Level 1 · 5.x, 6.x, L2-x, Cx = dfd.md Level 2 · entities = [data-model.md](data-model.md) · ADR-xx = [adr.md](adr.md) · HLD = [hld.md](hld.md).
+> Fictional company, simulated data.
+
+Maps every FR and NFR in requirements.md v1.3 to the diagram elements that serve it.
+
+**Where the IDs come from:** J-xx = [journeys.md](journeys.md); L0 / P, D, E, F = [dfd.md](dfd.md) Level 0 and Level 1; 5.x, 6.x, L2-x, Cx = dfd.md Level 2; entities = [data-model.md](data-model.md); ADR-xx = [adr.md](adr.md); HLD = [hld.md](hld.md).
 
 ## Functional requirements
 
@@ -31,7 +41,7 @@
 | FR-21 | Queue and bot detection | J-01; P1 WAF; ADR-09 |
 | FR-22 | Face value fixed at first sale | J-02; TICKET.face_value |
 | FR-23 | Admin portal own address | P2; ADR-07 |
-| FR-24 | Club fixtures and prices | P2 → P5; FIXTURE, PRICE_BAND |
+| FR-24 | Club fixtures and prices | P2 to P5; FIXTURE, PRICE_BAND |
 | FR-25 | Refund approval, chatbot flag | J-03; REFUND_REQUEST.raised_by_chatbot |
 | FR-26 | Club sales dashboards | P5, ADR-04 outbox |
 | FR-27 | Refund to original method | J-03; F23; PAYMENT_EVENT |
@@ -73,7 +83,7 @@
 | NFR-18 | Demo profile cost ceiling | ADR-01, ADR-04; deployment profiles (D-18) |
 | NFR-19 | Fake data, test payments | E4 (test mode); all titles |
 | NFR-20 | Same Terraform modules per deployment profile | ADR-08; HLD deployment; D-18, D-19 |
-| NFR-21 | Support sees accounts, not sales | P2 → P5 role check |
+| NFR-21 | Support sees accounts, not sales | P2 to P5 role check |
 | NFR-22 | Chatbot quality | 6.2, D7 |
 | NFR-23 | Browser support | P1, P2 (not a diagram concern) |
 | NFR-24 | Success metric reporting | ADR-04 outbox |

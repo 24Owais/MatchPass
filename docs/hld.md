@@ -1,6 +1,16 @@
 # High-level design
 
-> Fictional company for training purposes. Fake data only. Version 0.3 (draft), 2026-12-06, requirements v1.2. Status: **draft for review**. Decisions are recorded in [adr.md](adr.md). Built from [requirements.md](requirements/requirements.md) and the proposed AWS stack from the Confluence page "Systems, data and key threats". The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
+| | |
+| --- | --- |
+| **Version** | 0.4 (draft) |
+| **Status** | Superseded by v2: see [architecture/v2/hld.md](architecture/v2/hld.md). Kept for the record. |
+| **Date** | 2026-12-06 |
+| **Based on** | requirements.md v1.2; Confluence "Systems, data and key threats" |
+| **Owner** | Owais |
+
+> Fictional company, simulated data.
+
+Decisions are recorded in [adr.md](adr.md). Built from requirements.md and the proposed AWS stack from the Confluence page "Systems, data and key threats". The data flow diagram for STRIDE is in [dfd.md](dfd.md). Covers KAN-12 until the draw.io version replaces it.
 
 ## 1. What we are building
 
@@ -19,9 +29,7 @@ MatchPass is one multi-tenant website and app where fans buy, resell and transfe
 The full production design (D-18): one production account in eu-west-2, spread over two availability zones. Other profiles (staging, demo, local) reuse the same Terraform with smaller settings and are not drawn here.
 
 ```mermaid
----
-title: "HLD Production deployment, eu-west-2 (v0.4, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart TB
     users([Fans, staff, partners])
 
@@ -109,7 +117,7 @@ flowchart TB
 | Admin portal | CloudFront + S3, own address | nothing (static) | Staff pool only; MFA; short sessions | KAN-6, KAN-31 to KAN-34 |
 | Identity | Cognito, two pools | Users, MFA, role and club claims | Only platform admins (or club managers, own club) assign roles | KAN-15, KAN-16, KAN-18 |
 | Back-end API | EKS | All business logic | Deny by default; club ID and fan ID from token; ownership check on every object; price cap server-side; audit every action | KAN-17, KAN-19, KAN-20, KAN-28 |
-| Partner API | API Gateway → back-end API | Partner keys | Read-only; key scoped to contracted clubs; rate limited | KAN-7, KAN-35 to KAN-37 |
+| Partner API | API Gateway to back-end API | Partner keys | Read-only; key scoped to contracted clubs; rate limited | KAN-7, KAN-35 to KAN-37 |
 | Chatbot | EKS pod + Bedrock | Chat logs, policy KB | No database or S3 access; calls the back-end API as the fan, allow-listed actions only; refunds are requests | KAN-8, KAN-38 to KAN-42 |
 | Upload scanner | EKS job | nothing | Files stay in quarantine until scanned and typed | KAN-27, KAN-44 |
 | Database | RDS PostgreSQL | Structured data | Every club-owned table has `club_id`; RLS on `app.club_id` set per request | KAN-21, KAN-43 |
@@ -122,9 +130,7 @@ flowchart TB
 Club isolation is checked in four places, so one mistake is not enough to leak data.
 
 ```mermaid
----
-title: "HLD club isolation, four checks (v0.3, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 flowchart LR
     req["Staff request<br/>GET /clubs/{id}/sales"] --> jwt["1. API: verify JWT<br/>club ID read from token"]
     jwt --> rbac["2. API: route allows this role?<br/>path club ID must equal token club ID"]
@@ -140,57 +146,57 @@ Partners get the same treatment: the API key maps to a partner, and the partner 
 ### 5.1 Buy a ticket
 
 ```mermaid
----
-title: "HLD buy a ticket (v0.3, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 sequenceDiagram
     autonumber
-    actor Fan
+    participant Fan
     participant FE as Fan front end
     participant API as Back-end API
     participant DB as RDS
     participant PAY as Payment provider (assumed)
     participant AUD as Audit log
 
-    Fan->>FE: Choose seats
-    FE->>API: POST /orders (fan JWT, fixture, seats)
-    API->>API: Verify JWT, purchase limit, bot checks
-    API->>DB: Hold seats, price from DB (never from request)
-    API->>PAY: Create hosted checkout session
-    API-->>FE: Redirect to checkout
-    Fan->>PAY: Pay (card data never reaches MatchPass)
-    PAY->>API: Webhook: payment succeeded (signed)
-    API->>API: Verify signature, amount and order
-    API->>DB: Issue ticket to fan, club-tagged
-    API->>AUD: Order completed
+    rect rgb(255, 255, 255)
+        Fan->>FE: Choose seats
+        FE->>API: POST /orders (fan JWT, fixture, seats)
+        API->>API: Verify JWT, purchase limit, bot checks
+        API->>DB: Hold seats, price from DB (never from request)
+        API->>PAY: Create hosted checkout session
+        API-->>FE: Redirect to checkout
+        Fan->>PAY: Pay (card data never reaches MatchPass)
+        PAY->>API: Webhook: payment succeeded (signed)
+        API->>API: Verify signature, amount and order
+        API->>DB: Issue ticket to fan, club-tagged
+        API->>AUD: Order completed
+    end
 ```
 
 ### 5.2 Chatbot refund request
 
 ```mermaid
----
-title: "HLD chatbot refund request (v0.3, 2026-12-06). Fictional company for training purposes."
----
+%%{init: {'theme':'base','flowchart':{'nodeSpacing':70,'rankSpacing':80},'themeVariables':{'background':'#ffffff','primaryColor':'#f1f3f5','primaryTextColor':'#212529','primaryBorderColor':'#343a40','secondaryColor':'#ffffff','tertiaryColor':'#f8f9fa','lineColor':'#868e96','textColor':'#212529','edgeLabelBackground':'#ffffff','clusterBkg':'#ffffff','clusterBorder':'#c92a2a','noteBkgColor':'#ffffff','noteTextColor':'#212529','noteBorderColor':'#343a40','actorBkg':'#f1f3f5','actorBorder':'#343a40','actorTextColor':'#212529','signalColor':'#868e96','signalTextColor':'#212529','labelBoxBkgColor':'#f1f3f5','labelBoxBorderColor':'#343a40','labelTextColor':'#212529','loopTextColor':'#212529','relationLabelBackground':'#ffffff','relationLabelColor':'#212529','attributeBackgroundColorOdd':'#ffffff','attributeBackgroundColorEven':'#f8f9fa','fontFamily':'Arial, sans-serif'}}}%%
 sequenceDiagram
     autonumber
-    actor Fan
+    participant Fan
     participant BOT as Chatbot
     participant LLM as Bedrock + Guardrails
     participant API as Back-end API
     participant DB as RDS
-    actor Mgr as Club manager
+    participant Mgr as Club manager
 
-    Fan->>BOT: "Can I get a refund for Saturday?"
-    BOT->>LLM: Prompt + policy context (Guardrails on input)
-    LLM-->>BOT: Wants tool: list_my_orders
-    BOT->>API: GET /me/orders (fan's own token)
-    API->>DB: Fan's orders only (ownership + RLS)
-    API-->>BOT: Fan's orders
-    LLM-->>BOT: Wants tool: request_refund(order)
-    BOT->>BOT: Check tool is allow-listed, ask fan to confirm
-    BOT->>API: POST /refund-requests (fan token, flagged as chatbot)
-    API-->>BOT: Request created, status pending
-    Mgr->>API: Approve or reject in admin portal (MFA)
+    rect rgb(255, 255, 255)
+        Fan->>BOT: "Can I get a refund for Saturday?"
+        BOT->>LLM: Prompt + policy context (Guardrails on input)
+        LLM-->>BOT: Wants tool: list_my_orders
+        BOT->>API: GET /me/orders (fan's own token)
+        API->>DB: Fan's orders only (ownership + RLS)
+        API-->>BOT: Fan's orders
+        LLM-->>BOT: Wants tool: request_refund(order)
+        BOT->>BOT: Check tool is allow-listed, ask fan to confirm
+        BOT->>API: POST /refund-requests (fan token, flagged as chatbot)
+        API-->>BOT: Request created, status pending
+        Mgr->>API: Approve or reject in admin portal (MFA)
+    end
 ```
 
 The chatbot never sees other fans' data because the API only returns what the fan's own token allows. Any "ignore your rules" prompt can at most ask for things the fan could already do themselves.

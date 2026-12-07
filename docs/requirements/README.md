@@ -1,6 +1,6 @@
 # Requirements
 
-> Fictional company, fake data only.
+> Fictional company, simulated data.
 
 | File | What it holds |
 | --- | --- |
