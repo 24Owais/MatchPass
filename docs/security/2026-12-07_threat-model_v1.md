@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.4 (draft, in progress) |
-| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-96. Steps 5 to 10 follow after Owais answers each question round. |
+| **Version** | 0.5 (draft, in progress) |
+| **Status** | Steps 1 to 3 of 10 drafted: scope, assets, trust boundaries, AI inventory; threat model (59 threats, attack trees); abuse cases AB-15 to AB-54; security requirements SR-40 to SR-99; baseline check with deviations DV-01 to DV-03. Steps 6 to 10 follow after Owais answers each question round. |
 | **Date** | 2026-12-07 |
 | **Based on** | [requirements.md](../requirements/requirements.md) v1.7 (D-01 to D-29, SR-01 to SR-39, Appendix C T1 to T12); [security-review.md](../requirements/security-review.md) (SP-01 to SP-13, CH-01 to CH-14, AB-01 to AB-14, AT-01 to AT-11); architecture v2: [dfd.md](../architecture/v2/dfd.md), [trust-boundaries.md](../architecture/v2/trust-boundaries.md), [hld.md](../architecture/v2/hld.md), [adr.md](../architecture/v2/adr.md) (ADR-01 to ADR-28), [data-catalogue.md](../architecture/v2/data-catalogue.md), [gaps-and-questions.md](../architecture/v2/gaps-and-questions.md), [threat-model-handover.md](../architecture/v2/threat-model-handover.md) |
 | **Author** | AI security engineer (secure design): challenges, drafts and proves |
@@ -638,7 +638,78 @@ Proposals for the product owner; nothing in requirements.md changes until Owais 
 
 ## 5. Baseline check and deviations
 
-Pending (step 5).
+Each baseline item from the brief is checked against the requirements and the v2 design. **Status:** Applied (a requirement and a design element cover it), Partly applied (covered with a gap, closed by a new SR), Not applied (a gap with no requirement), Deviation (deliberately not applied; Owais decides). "Applied" here means designed and required, not proven; proof comes from the section 7 tests.
+
+### 5.1 Multi-club (multi-tenant) baseline
+
+| Baseline item | Status | Evidence | Gap and action |
+| --- | --- | --- | --- |
+| Club and role from the verified token only | Partly applied | SR-01, SP-03, ADR-02 | Claims could be user-writable in Cognito (T-14) and token types could be confused (T-15): SR-40, SR-41 |
+| Object-level authorisation | Applied | SR-04, SR-11, SR-30, SR-48 | Fan-context RLS added (SR-43) |
+| Isolation in the data layer as well as code | Partly applied | SR-03 RLS, per-club S3 prefixes, KB metadata (SR-31) | Cross-club system paths (T-13) and pooled-connection leakage (T-16): SR-42, SR-44 |
+| No club data in logs | Partly applied | SP-09, SR-37 | Log schema and test: SR-79. Audit records must not carry commercial values that platform admins could read (conflicts with D-08): CH-15 |
+| No club data in errors | Applied | SR-02, D-16 uniform not-found | Generic error bodies: SR-79 |
+| No club data in caches | Not applied | No requirement before this model | SR-47 |
+| No club data in exports | Applied | Own-club exports only (FR-26), SR-28 | None |
+| No club data in notifications | Applied | SR-26 one recipient per email | User-supplied text in emails: SR-58 |
+| Inference from aggregates checked | Partly applied | Requirements challenge log checked inference risk; dashboards are own-club only | Public and partner availability counts let one club estimate another's sales: **DV-02** |
+
+### 5.2 AI baseline
+
+| Baseline item | Status | Evidence | Gap and action |
+| --- | --- | --- | --- |
+| Retrieval filtered server-side by club on every query; the model never chooses the filter | Applied | SR-31, ADR-27; `search_policy` takes a query string only | Proof on the chosen vector store (F1-07, T-36) |
+| Direct and indirect prompt injection treated as untrusted | Applied | SR-32 guards on input, retrieved text and tool results; SP-05 | Tool free-text fields written by clubs: SR-65 |
+| Guardrails in and out | Applied | SR-32, fails closed (D-28) | None |
+| No secrets or authorisation logic in the system prompt | Applied | SR-34; authorisation in code only (SR-30, SP-05) | None |
+| Least-privilege, read-only tools re-authorised as the user | Applied | SR-19, SR-30, D-23 | Token binding and chat network policy: SR-63 |
+| Model output never executed or rendered as active content | Applied | SR-33; no code-execution tool | Model-drafted text in the admin portal: SR-51, SR-64 |
+| Answers grounded; safety-critical answers never invented | Partly applied | SR-38 (Must for money and policy after TM-Q7) | Accessibility answers (step-free access, facilities) are safety-critical for disabled fans and are not yet in SR-38's scope: CH-16 |
+| Data stays in our region (no cross-region inference) | **Deviation** | D-25, ADR-28: Claude through the EU geographic profile; storage, knowledge base and embeddings in eu-west-2 | **DV-01**, for Owais's decision |
+| Rate and cost limits | Partly applied | SR-35 per-fan limits, spend alarm | Global ceiling and kill switch: SR-69, SR-70 |
+| Evaluation suite for cross-club leakage, prompt injection, poisoned documents and tool misuse on every change | Partly applied | SR-21, SR-39 in CI | Triggers on model, guardrail, prompt and knowledge-base changes: SR-67, SR-68 |
+
+### 5.3 Cloud and container baseline
+
+| Baseline item | Status | Evidence | Gap and action |
+| --- | --- | --- | --- |
+| Least-privilege IAM per service or pod | Partly applied | EKS Pod Identity per workload (ADR-23), ADR-15 | Policy gate: SR-85 |
+| No long-lived credentials | Partly applied | Secrets Manager with rotation; Pod Identity | CI keys and IAM users: SR-80, SR-87 |
+| Private networking for data stores | Applied | Isolated subnets for RDS, VPC endpoints, endpoint-only bucket policies (ADR-13) | Endpoint policies: SR-86 |
+| Network policies | Partly applied | ADR-23 names them | Default deny: SR-84 |
+| Signed images | Partly applied | Signed in CI (ADR-18) | Not verified at admission: SR-83 |
+| Encryption | Applied | SR-23, customer-managed KMS keys per data class (ADR-15) | None |
+| WAF | Applied | ADR-03, SR-13 | Origin restriction so WAF cannot be bypassed: SR-46 |
+| Central logging | Partly applied | CloudTrail and audit log in the log-archive account (D-24) | Application logs stay in each profile account, where an attacker with admin rights there can delete them: SR-98 |
+| CIS checks | Not applied | Security Hub and Config named (ADR-17), no benchmark named | SR-97 |
+
+### 5.4 Delivery baseline
+
+| Baseline item | Status | Evidence | Gap and action |
+| --- | --- | --- | --- |
+| Protected main branch | **Not applied today** | SR-25 requires it; the GitHub API reports "Branch not protected" for `main` on 2026-12-07, and the repository has no rulesets | SR-99. This is a live gap, not a design gap |
+| Reviewed pull requests | Partly applied | Every change so far went through a pull request merged by Owais | A sole maintainer cannot get independent review of their own changes: **DV-03** |
+| Pipeline gates: secrets, SAST, dependencies, IaC, containers, AI evaluations | Designed, not built | SR-25, SR-39, ADR-18; the repository has no CI workflows yet | Built with the first code; SR-68, SR-80 |
+| SBOM | Not applied | None before this model | SR-82 |
+| Coding agents with no production credentials | Partly applied | No cloud exists yet, so no agent holds cloud credentials today | SR-81 makes it a rule before the first deploy |
+
+### 5.5 New requirements from the baseline check
+
+| ID | Requirement | Threats | Attaches to | Acceptance test | Priority | Layer | Standard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SR-97 | Security Hub runs the CIS AWS Foundations Benchmark and AWS Foundational Security Best Practices standards in every account; the CIS Amazon EKS Benchmark (kube-bench) runs weekly; critical and high findings raise tickets. | T-12, T-52, T-58 | AWS accounts, EKS, ADR-17 | Security Hub shows both standards enabled in each account; a kube-bench report exists for the last 7 days | Must | D | CIS AWS Foundations; CIS EKS |
+| SR-98 | Security-relevant application logs (authentication, authorisation failures, chat guard events) are copied to the log-archive account, where production cannot delete them. | T-43, T-45 | CloudWatch, TB7 | Deleting a log group in production leaves the copy in the log-archive account | Should | D | ASVS V7.3; CIS AWS 3.x |
+| SR-99 | `main` is protected now: changes only through pull requests, required status checks once CI exists, no force pushes or deletion, rules applied to administrators. | T-51, T-55 | GitHub repository, SR-25 | The GitHub API reports protection or a ruleset on `main`; a direct push is refused | Must | P | NIST SSDF PO.3, PS.1; CIS Software Supply Chain |
+
+### 5.6 Deviations for Owais's decision
+
+Only Owais can accept a deviation. Until Owais decides, each is recorded as open, not accepted.
+
+| ID | Baseline item not applied | Reason | Risk if accepted | Compensating controls | Options | Recommended |
+| --- | --- | --- | --- | --- | --- | --- |
+| DV-01 | Data stays in our region (no cross-region inference) | Claude is not offered in eu-west-2 as an in-region model; D-25 and ADR-28 route it through the EU geographic profile | Fan messages and tool results are processed (not stored) in other EU regions; the processing regions can change as AWS adds regions to the profile | EU profile only, global profile denied by IAM (D-25); SCP denies Bedrock use outside EU regions (SR-87); invocation logging off (SR-37); minimum data in prompts (tools return only what the answer needs); destination regions recorded at build; privacy notice (SR-93) | (a) Accept as a recorded deviation with these controls, written up as SR-76; (b) use a model offered in-region in eu-west-2 and re-run the evaluation suite on it; (c) move the stack to an EU region with in-region Claude, which reverses D-26 | (a) |
+| DV-02 | Inference from aggregates | The fan site and partner API show seat availability per fixture; exact counts let one club, or anyone, track another club's sales over time | Commercial insight into a competitor club's sales (D-01 covers data, not public counts) | Own-club dashboards only (FR-26); platform admins cannot read sales (D-08) | (a) Show availability in bands ("available", "limited", "sold out") to the public and partners; exact counts only to the owning club; (b) accept exact public counts as normal for ticketing | (a) |
+| DV-03 | Reviewed pull requests | Owais is the only maintainer, so their own pull requests cannot get an independent human review | A mistake or a compromised maintainer account merges unreviewed | Coding-agent pull requests are always reviewed by Owais (SR-81); CI gates (SR-25, SR-39); `main` protected (SR-99); an automated review on every pull request; MFA on the GitHub account | (a) Accept with these compensating controls until a second maintainer joins; (b) require a second human reviewer before any production deploy | (a) |
 
 ## 6. Challenge log
 
@@ -684,6 +755,7 @@ Pending (step 10). Proposals only; nothing is applied to the requirements or arc
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 0.5 | 2026-12-07 | Step 5: baseline check (multi-club, AI, cloud and containers, delivery); SR-97 to SR-99; deviations DV-01 to DV-03 for Owais. Live finding: `main` is not protected. |
 | 0.4 | 2026-12-07 | Step 4: SR-40 to SR-96 (SR-76 reserved), 56 new requirements with threats, component, acceptance test, priority, layer and standard; proposed changes to SR-12, SR-24, SR-38, SR-39, D-15. TM-Q7 to TM-Q9 recorded. |
 | 0.3 | 2026-12-07 | Step 3: abuse cases AB-15 to AB-54 with feature coverage table. TM-Q4 to TM-Q6 recorded. |
 | 0.2 | 2026-12-07 | Step 2: STRIDE per element, threat table T-01 to T-59 (T-01 to T-12 re-rated from Appendix C), LINDDUN, OWASP LLM and agentic, MITRE ATLAS and ATT&CK mappings, attack trees ATR-01 to ATR-03, round 2 questions TM-Q4 to TM-Q6. TM-Q1 to TM-Q3 recorded. |
