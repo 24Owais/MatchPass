@@ -34,17 +34,17 @@ Methods: secure-by-design principles, STRIDE (from the T1 to T12 threat list in 
 | ID | What's challenged | Why | Risk if ignored | Proposed change | Response | Resolution |
 | --- | --- | --- | --- | --- | --- | --- |
 | CH-01 | MFA for staff (KAN-16) doesn't say what kind. | SMS or app codes can be phished; one phished platform admin can onboard a fake club or issue partner keys (T7). | Critical | Passkeys or security keys for platform admins; authenticator app minimum for club staff (SR-06). | Owais: phone authenticator app for all staff, including platform admins. Residual risk: app codes can still be phished; mitigated by SR-07 step-up, short sessions and SR-24 alerts. | Resolved (D-17) |
-| CH-02 | MFA is optional for fans, but account takeover is "low" appetite and a taken-over account can resell or transfer tickets. | Credential stuffing (T6) leads straight to ticket theft. | High | Require step-up (MFA or email code) before transfer, resale listing or changing email. | Awaiting Owais | Open |
+| CH-02 | MFA is optional for fans, but account takeover is "low" appetite and a taken-over account can resell or transfer tickets. | Credential stuffing (T6) leads straight to ticket theft. | High | Require step-up (MFA or email code) before transfer, resale listing or changing email. | Owais: agreed, 2026-12-07 (threat model TM-Q5) | Resolved (D-34, SR-45) |
 | CH-03 | Staff sessions and sensitive actions have no re-authentication. | A stolen session can approve refunds or assign roles. | High | SR-07: short sessions and step-up for approve, assign, issue key. | Drafted | Draft |
 | CH-04 | Support agents see fan account details. Nothing stops a social-engineered support agent changing a fan's email or MFA. | Classic account takeover route. | High | SR-27: no direct changes; verified recovery flow; notice to old email. | Drafted | Draft |
 | CH-05 | Payment webhooks are not in the requirements (G1). | A forged "payment succeeded" webhook issues free tickets. | High | SR-14: signature check, amount and order confirmed server-side. | Drafted | Open (AS-02) |
 | CH-06 | Digital tickets: nothing stops a screenshot being sold and used twice. | Touts sell copies; undermines the success metric. | High | SR-12: rotating codes, single entry. | Drafted | Draft |
-| CH-07 | The chatbot holds a full fan token (G2). | Prompt injection (LLM01) leads to excessive agency (LLM06): the bot could call any route the fan can, such as transfer. | High | SR-19: down-scoped token for allow-listed actions only. | Drafted | Open |
+| CH-07 | The chatbot holds a full fan token (G2). | Prompt injection (LLM01) leads to excessive agency (LLM06): the bot could call any route the fan can, such as transfer. | High | SR-19: down-scoped token for allow-listed actions only. | Superseded by read-only tools (D-23) and the scoped token in ADR-26 | Resolved (SR-19, SR-30, SR-63) |
 | CH-08 | The ticket validation endpoint returns valid or invalid, so a leaked partner key (T8) could guess ticket codes. | Enumeration finds valid tickets to forge. | Medium | SR-17: rate limit and alert on invalid lookups; long random codes. | Drafted | Agreed (extends KAN-36) |
 | CH-09 | No notification requirements. Emails can leak (one email to many fans, other fans' names) or be spoofed ("your refund is approved, click here"). | Phishing against fans; cross-fan leak. | Medium | FR-40, SR-26: SPF, DKIM, DMARC; one recipient per email. | Drafted | Draft |
 | CH-10 | Club reports can be exported; nothing about formula injection. | A fan name like `=HYPERLINK(...)` runs in a club manager's spreadsheet. | Low | SR-28. | Drafted | Draft |
-| CH-11 | Policy knowledge base and fixture info feed the chatbot. Nothing controls who can change them. | A poisoned policy page (LLM04, ATLAS poisoning) changes chatbot answers for every fan. | Medium | KB content changed only by platform admins through review; changes audit-logged; included in the KAN-41 test set. | Awaiting Owais | Open |
-| CH-12 | Model and region: nothing says prompts aren't used for training or where the model runs. | Fans' personal data could leave the region (LINDDUN: disclosure, non-compliance). | Medium | Model in the same region (NFR-11); provider terms confirm no training on prompts. | Awaiting Owais | Open (AS-05) |
+| CH-11 | Policy knowledge base and fixture info feed the chatbot. Nothing controls who can change them. | A poisoned policy page (LLM04, ATLAS poisoning) changes chatbot answers for every fan. | Medium | KB content changed only by platform admins through review; changes audit-logged; included in the KAN-41 test set. | Owais: content publishers with a second approver and a staging evaluation, 2026-12-07 (threat model CH-22) | Resolved (SR-36, SR-67, SR-102, D-43) |
+| CH-12 | Model and region: nothing says prompts aren't used for training or where the model runs. | Fans' personal data could leave the region (LINDDUN: disclosure, non-compliance). | Medium | Model in the same region (NFR-11); provider terms confirm no training on prompts. | Owais: London storage (D-26); Claude through the EU inference profile as an accepted deviation (D-25, D-39) | Resolved (D-25, D-26, D-39, SR-76) |
 | CH-13 | One-command teardown of the demo profile meets controls built to resist deletion: Object Lock audit log, KMS keys, Secrets Manager, RDS deletion protection. | The easy fix is to switch them off in the demo, which breaks SP-13. | Medium | Keep every control on. Shorten only periods AWS allows: audit retention 1 day (D-21), KMS deletion window 7 days, no Secrets Manager recovery window, RDS deletion protection off with no final snapshot. All protect fake data only. | Owais: agreed, 2026-12-06 | Resolved (D-21, SR-29) |
 | CH-14 | Owais's AI design rule says chat tools are read-only, but FR-35 let the chatbot create a refund request, and the confirmation step sat inside the AI zone where a prompt-injected model could fake it. | A write tool is the one path from prompt injection (LLM01) to a change in the fan's data (LLM06). | High | Read-only tools only (SR-30); the chatbot drafts the request and the fan submits it with a button in the chat UI, using their own session. | Owais: agreed, 2026-12-06 | Resolved (D-23, FR-35 reworded) |
 
@@ -82,13 +82,13 @@ Scored against the risk appetite. Owners are proposed; Owais confirms.
 ## 6. Decisions for Owais
 
 1. ~~**Staff MFA strength**~~ Decided: phone authenticator app for all staff (D-17). (CH-01)
-2. **Fan step-up:** require MFA or an email code before transfer, resale or email change. (CH-02)
-3. **Chatbot token:** down-scoped and short-lived, not the fan's full token. (CH-07)
-4. **Knowledge base changes:** platform admins only, reviewed and logged. (CH-11)
+2. ~~**Fan step-up**~~ Decided: MFA or an email code before transfer, resale or email change (D-34). (CH-02)
+3. ~~**Chatbot token**~~ Decided: scoped, read-only, 15 minutes (ADR-26, SR-63). (CH-07)
+4. ~~**Knowledge base changes**~~ Decided: content publishers with a second approver (D-43). (CH-11)
 
 ## 7. Next steps
 
-- Run the full STRIDE threat model on the DFD once PR 2 is merged (KAN-13), and add per-flow security requirements.
+- Done: the full threat model on the v2 DFDs is [2026-12-07_threat-model_v1.md](../security/2026-12-07_threat-model_v1.md) (KAN-13), with SR-40 to SR-104, the test plan and the risk register.
 - Security test plan from the SR tests above.
 - Security acceptance criteria added to the draft backlog, then one approval from Owais before any Jira changes.
 
@@ -120,5 +120,6 @@ The chatbot's AI zone (TB4 in the data flow diagrams: chat service, Bedrock mode
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | CH-02, CH-07, CH-11 and CH-12 marked Resolved; decisions list and next steps updated; linked to the threat model v1 (KAN-13), which continues the challenge log from CH-15. |
 | 2026-12-06 | Added CH-14 (read-only chat tools, D-23) and section 8, the AI threat model AT-01 to AT-11 (OWASP LLM Top 10 2025, MITRE ATLAS 5.6.0); top risk 2 now lists SR-30 to SR-39. Reviewed against requirements v1.4. |
 | 2026-12-06 | Added SP-13 and CH-13 for "design for production, deploy on demand" (D-18 to D-21, SR-29); SP-10 reworded from "dev" to deployment profiles. Reviewed against requirements v1.3. |
